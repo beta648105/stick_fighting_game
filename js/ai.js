@@ -141,6 +141,15 @@ class Bot {
     // 공격
     if (me.attack || !game.hittable(foe) || foe.immune || (foe.counter && Math.random() < 0.97)) return;
     let ok, chance = AI.attack;
+    if (w.barrier) {   // 베리어: 공격이 올 때 맞춰서 펼침
+      const fw = foe.weapon, at = foe.attack;
+      const coming = game.shots.some(s => s.stuck === me || (s.from !== me && !s.landed && Math.hypot(s.x - me.x, s.y - me.y - 1) < 4))
+        || game.strikes.some(s => s.from !== me && Math.abs(s.x - me.x) < 1.6)
+        || (at && !at.fx && (fw.type === 'ranged' ? !!fw.beam : dist < (fw.reach || 2) + 0.6))
+        || (game.raid && game.raid.hazards.some(h => (h.kind === 'ball' && Math.hypot(h.x - me.x, h.y - me.y - 1) < 3.5) || (h.kind === 'zone' && !h.good && h.t < h.warn && h.t > h.warn - 0.15 && Math.abs(h.x - me.x) < h.w / 2 + 0.3)));
+      if (Math.random() < (coming ? 0.5 : dist < want + 0.3 && Math.abs(dy) < 1.6 ? 0.2 : 0)) me.atkBuf = 0.16;
+      return;
+    }
     // 공격이 나갈 때쯤 상대가 있을 거리와 높이를 예상
     const soon = Math.abs(dx + (foe.vx - me.vx * 0.5) * w.windup) - foe.hw + 0.35, rise = foe.grounded ? dy : dy + foe.vy * w.windup;
     if (w.strike || w.rain) ok = true;

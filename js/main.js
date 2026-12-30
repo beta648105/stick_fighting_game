@@ -480,6 +480,7 @@ class Game {
     let dmg = h.dmg || w.dmg, kx = w.kx, ky = w.ky, upper = false;
     const air = !to.grounded;   // 맞기 직전에 공중이었는지
     const whole = d => roundDmg(d, w);
+    if (to.bubble && (w.type === 'ranged' || to.parry)) return this.counter(h);
     // 튕김 방패로 막음: 데미지만 조금 받고 효과는 없음
     if (to.guards(h.guardX !== undefined ? h.guardX : from.x)) {
       this.damage(to, whole(dmg * EFFECTS.guard.rate));
@@ -589,6 +590,54 @@ class Game {
     this.fx.shake = Math.max(this.fx.shake, w.id === 'hammer' || homer ? 0.5 : w.type !== 'ranged' && !h.soft ? 0.22 : 0.12);
   }
 
+  // 베리어가 받아친 공격: 때린 사람이 대신 맞음
+  counter(h) {
+    const { from, to, w } = h, far = w.type === 'ranged', b = to.bubble, dmg = h.dmg || w.dmg;
+    this.fx.ring(to.x, to.y + 1.05, 0xffffff, b.radius * 1.2, 0.3);
+    this.fx.burst(h.x, h.y, 16, [0xffffff, 0x6fd6ff], 11, { size: 0.14 });
+    Sfx.clang();
+    if (far && w.beam) this.fx.beam(to.x - h.dir * b.radius, to.y + 1.35, -h.dir, 0x6fd6ff);
+    if (far && w.strike && !from.dead) { this.fx.thunder(from.x, w.strike.width); Sfx.thunder(); }
+    if (!far) {   // 근접 카운터 성공
+      this.fx.number('카운터!', to.x, to.y + to.ht + 0.7, 'block', this.camera);
+      this.fx.slash(to.x, to.y + 1.1, -h.dir, 0x6fd6ff, 2.4, 1.9, -0.9, 0.25);
+      Sfx.homer();
+      if (!this.raid) { this.freeze = Math.max(this.freeze, 0.13); this.fx.shake = Math.max(this.fx.shake, 0.45); }
+    }
+    if (!this.hittable(from)) return;
+    this.damage(from, far ? dmg : Math.max(b.min, Math.round(dmg * b.rate)), 'big');
+    from.vx = -h.dir * (far ? 6 : 13); from.vy = far ? 5 : 9; from.grounded = false; from.slam = false;
+    from.stun = far ? 0.2 : 0.4; from.attack = null; from.flash = 0.12;
+  }
+  // 펼쳐진 베리어가 상대 몸에 닿음. 공격을 끊지는 않고 밀어내기만 함
+  barrierTouch(me, foe) {
+    const w = me.weapon, dir = Math.sign(foe.x - me.x) || me.facing, x = me.x + dir * w.barrier.radius, y = me.y + 1.1;
+    const dmg = foe.enemy ? foe.takeHit({ from: me, to: foe, w, dir, x, y }, w.dmg) : w.dmg;
+    if (dmg <= 0) return;
+    this.damage(foe, dmg);
+    if (!foe.enemy) { foe.vx = dir * w.kx; foe.vy = Math.max(foe.vy, w.ky); foe.grounded = false; }
+    else if (foe.light) { foe.vx = dir * w.kx * 0.6; foe.push = 0.2; }
+    foe.flash = 0.09;
+    this.fx.burst(x, y, 10, [0xffffff, w.color], 7, { size: 0.12 }); Sfx.tone('sine', 700, 300, 0.12, 0.35);
+  }
+  inBubble(s, f) {
+    const b = f.bubble;
+    return !!b && this.hittable(f) && Math.hypot(s.x - f.x, s.y - f.y - 1.05) < b.radius + 0.2;
+  }
+  // 날아온 것을 던진 사람 쪽으로 되돌려보냄
+  bounce(s, f) {
+    const to = s.from, c = s.c;
+    this.fx.ring(s.x, s.y, 0x6fd6ff, 1.2, 0.25); this.fx.burst(s.x, s.y, 6, [0xffffff, 0x6fd6ff], 7, { size: 0.1 });
+    if (this.bounceSound !== this.time) Sfx.clang();
+    this.bounceSound = this.time;
+    s.from = f; s.t = 0;
+    if (c.back) { s.back = false; s.dir = Math.sign(to.x - f.x) || 1; s.vx = s.dir * c.speed; s.vy = 0; s.legs = [false, false]; return; }
+    const dx = to.x - s.x, dy = to.y + to.ht / 2 - s.y, d = Math.hypot(dx, dy) || 1, sp = c.turn ? c.speed : Math.max(16, Math.hypot(s.vx, s.vy)), T = d / sp;
+    s.vx = dx / T; s.vy = dy / T + 0.5 * c.gravity * T;
+    s.c = { ...c, life: Math.max(c.life, 1.3) };
+    if (c.mine) s.lamp.material.color.setHex(f.index ? 0x8b3dff : 0xffcf1f);
+  }
+
   shoot(s) {
     s.c = s.c || s.w.shot;
     s.kind = s.kind || s.w.id;
@@ -649,11 +698,33 @@ class Game {
   }
   clearShots() { this.shots.forEach(s => this.removeShot(s)); this.shots = []; this.strikes = []; this.lateHits = []; this.echoes = []; }
 
+  // 벌 잡기: 휘두른 무기나 날아가는 공격에 맞은 벌은 죽음
+  swatted(s) {
+    if (s.dead) return true;
+    if (this.raid || this.state !== 'fight') return false;
+    for (const f of this.fighters) {
+      const at = f.attack, w = f.weapon;
+      if (f === s.from || f.dead || !at || w.type === 'ranged' || !w.reach || w.barrier || at.t < w.windup || at.t > w.windup + w.active + 0.06) continue;
+      const dx = (s.x - f.x) * f.facing, dy = s.y - f.y;
+      if ((w.multi && !w.front ? Math.abs(dx) : dx) > -0.5 && Math.abs(dx) < w.reach + 0.4 && dy > (at.air ? -1.2 : -0.4) && dy < 2.8) return true;
+    }
+    return this.shots.some(o => o.from !== s.from && o.c.shape !== 'bee' && !o.landed && !o.stuck && Math.hypot(o.x - s.x, o.y - s.y) < o.c.radius + 0.4);
+  }
+  // 빔, 폭발, 천둥처럼 넓은 공격에 휩쓸린 벌
+  killBees(from, inside) { if (!this.raid) for (const s of this.shots) if (s.c.shape === 'bee' && s.from !== from && inside(s)) s.dead = true; }
+
   stepShots(dt, hits) {
     this.shots = this.shots.filter(s => {
       const c = s.c, foe = this.targetOf(s.from, s.x, s.y - 1), prevY = s.y;
       s.t += dt;
       if (c.mine) return this.stepMine(s, c, foe, dt, hits);
+      if (c.shape === 'bee' && this.swatted(s)) {
+        this.fx.burst(s.x, s.y, 5, [0xffc42e, 0x22252b, 0xffffff], 6, { size: 0.09, g: 16 });
+        if (this.swatSound !== this.time) Sfx.tone('square', 520, 140, 0.08, 0.25);
+        this.swatSound = this.time;
+        this.removeShot(s);
+        return false;
+      }
       s.vy -= c.gravity * dt;
       if (c.homing && this.state === 'fight' && !foe.dead) {
         const want = Math.max(-c.homing, Math.min(c.homing, (foe.y + foe.ht / 2 - s.y) * 3));
@@ -679,6 +750,7 @@ class Game {
       const col = s.w.color;
       if (!s.w.swarm || Math.random() < 0.1) this.fx.particle({ x: s.x, y: s.y + (s.w.id === 'bomb' ? 0.4 : 0), vx: rand(-1, 1), vy: rand(-1, 1), size: 0.1, life: 0.3, color: col });
 
+      if (this.inBubble(s, foe)) { this.bounce(s, foe); return true; }
       const hit = this.hittable(foe) && Math.abs(s.x - foe.x) < c.radius + foe.hw && s.y > foe.y - c.radius && s.y < foe.y + foe.ht + c.radius;
       if (hit && foe.guards(s.x)) {   // 방패가 되돌려보냄
         s.from = foe; s.t = 0; s.vx = c.back ? -Math.sign(s.vx) * c.speed : -s.vx; s.vy = c.back ? 0 : -s.vy * 0.5;
@@ -698,6 +770,7 @@ class Game {
 
       if (c.splash) {
         this.fx.explosion(s.x, s.y, c.splash);
+        this.killBees(s.from, o => Math.hypot(o.x - s.x, o.y - s.y) < c.splash + 0.3);
         const dx = foe.x - s.x, dy = foe.y + foe.ht / 2 - s.y;
         if (this.hittable(foe) && (hit || Math.hypot(Math.max(0, Math.abs(dx) - foe.hw + 0.35), Math.max(0, Math.abs(dy) - foe.ht / 2 + 1)) < c.splash + 0.6))
           hits.push({ from: s.from, to: foe, w: s.w, dir: Math.abs(dx) < 0.3 ? Math.sign(s.vx) || 1 : Math.sign(dx), x: foe.x, y: foe.y + Math.min(foe.ht / 2, 1.6) });
@@ -725,6 +798,7 @@ class Game {
     }
     if (s.stuck) {   // 상대 몸에 붙음: 따라다니다가 폭발. 끝날수록 빨리 깜빡이고 삑삑거림
       const to = s.stuck, last = s.fuse;
+      if (to.bubble) { s.stuck = null; s.mesh.rotation.z = 0; s.y += 0.3; this.bounce(s, to); return true; }   // 베리어로 떼어내서 되돌려줌
       s.fuse -= dt;
       s.x = to.x + s.ox; s.y = to.y + Math.min(s.oy, to.ht * 0.8) - (to.sink || 0);
       s.mesh.position.set(s.x, s.y, 0.4);
@@ -738,6 +812,7 @@ class Game {
       return false;
     }
     if (!s.landed) {
+      if (this.inBubble(s, foe)) { this.bounce(s, foe); return true; }
       if (this.hittable(foe) && Math.abs(s.x - foe.x) < c.radius + foe.hw && s.y > foe.y - c.radius && s.y < foe.y + foe.ht + c.radius) {
         if (foe.guards(s.x)) {   // 방패가 되돌려보냄
           s.from = foe; s.vx = -s.vx; s.vy = 4; s.lamp.material.color.setHex(foe.index ? 0x8b3dff : 0xffcf1f);
@@ -798,6 +873,7 @@ class Game {
       if ((s.t -= dt) > 0) return true;
       this.fx.thunder(s.x, s.w.strike.width);
       Sfx.thunder();
+      this.killBees(s.from, o => Math.abs(o.x - s.x) < s.w.strike.width + 0.3);
       if (this.hittable(s.to) && Math.abs(s.to.x - s.x) < s.w.strike.width + s.to.hw)
         hits.push({ from: s.from, to: s.to, w: s.w, dir: Math.sign(s.to.x - s.from.x) || 1, x: s.to.x, y: s.to.y + s.to.ht / 2 });
       return false;

@@ -159,6 +159,13 @@ class Raid {
   hurt(f, o) {
     const g = this.game;
     if (!g.hittable(f)) return false;
+    if (f.parry) {   // 베리어 타이밍 성공: 보스 공격도 받아침
+      const b = this.boss;
+      f.invuln = 0.35;
+      g.fx.number('카운터!', f.x, f.y + f.ht + 0.7, 'block', g.camera); g.fx.ring(f.x, f.y + 1.05, 0xffffff, 2.2, 0.3); Sfx.clang(); Sfx.homer();
+      if (!b.dead && !b.immune) { g.damage(b, 15, 'big'); b.flash = 0.12; }
+      return false;
+    }
     let dmg = o.dmg * (this.boss.def.power || 1) * (1 + this.stage * RAID.dmgPerStage) * (this.boss.small > 0 ? 0.8 : 1) * (f.vuln > 0 ? EFFECTS.vuln.rate : 1);
     const dir = o.dir || 1, blocked = f.guards(f.x - dir);
     if (blocked) dmg *= EFFECTS.guard.rate;
@@ -243,7 +250,7 @@ class Raid {
         if (h.hug && Math.random() < 0.5) g.fx.dust(h.x, 0, 1);
         for (const f of this.alive()) {
           if (!live || Math.abs(f.x - h.x) > h.r + 0.3 || f.y > h.y + h.r || f.y + f.ht < h.y - h.r || !g.hittable(f)) continue;
-          if (f.guards(h.x) && !h.hug) {   // 튕김 방패: 보스에게 되돌려줌
+          if (f.bubble || f.guards(h.x) && !h.hug) {   // 튕김 방패, 베리어: 보스에게 되돌려줌
             g.fx.ring(h.x, h.y, 0x9ff0e6, 1.4); Sfx.clang();
             if (!this.boss.dead && !this.boss.immune) { g.damage(this.boss, 8); this.boss.flash = 0.09; }
             live = false;

@@ -137,6 +137,21 @@ class FX {
     m.position.set(x, y, 0.2);
     this.temp(m, life, (k, o) => { o.scale.setScalar(size * (0.3 + 0.7 * Math.sqrt(k))); o.material.opacity = 1 - k * k; });
   }
+  // 베리어: 주인을 따라다니는 하늘색 구. 처음 짧은 순간(카운터 타이밍)은 하얗게 빛남
+  barrier(owner) {
+    const b = owner.weapon.barrier, atk = owner.attack, g = new THREE.SphereGeometry(1, 28, 20);
+    for (const [size, op, side] of [[1, 0.3, THREE.FrontSide], [1.05, 0.55, THREE.BackSide]]) {
+      const m = new THREE.Mesh(side === THREE.FrontSide ? g : g.clone(), glow(0x6fd6ff, { transparent: true, side, depthWrite: false }));
+      this.temp(m, b.time, (k, o) => {
+        const t = k * b.time;
+        o.visible = owner.attack === atk && !!owner.bubble && !owner.hidden;
+        o.position.set(owner.x, owner.y + 1.05, 0);
+        o.scale.setScalar(b.radius * size * (Math.min(1, 0.25 + t * 7) + Math.sin(t * 26) * 0.015));
+        o.material.color.setHex(t < b.perfect ? 0xe8faff : 0x6fd6ff);
+        o.material.opacity = op * (k > 0.85 ? (1 - k) / 0.15 : 1);
+      });
+    }
+  }
   slash(x, y, facing, color, radius, from, to, life = 0.2) {
     const n = 26, pos = [], idx = [];
     for (let i = 0; i <= n; i++) {

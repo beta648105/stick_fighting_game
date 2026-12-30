@@ -104,6 +104,10 @@ class Fighter {
   guards(fromX) {
     return this.weapon.effect === 'guard' && this.attack && this.attack.t < EFFECTS.guard.time && (Math.sign(fromX - this.x) || this.facing) === this.facing;
   }
+  // 베리어가 펼쳐져 있으면 그 설정값, 아니면 null
+  get bubble() { const b = this.weapon.barrier; return b && this.attack && !this.dead && this.attack.t < b.time ? b : null; }
+  // 베리어를 쓴 직후의 짧은 순간: 근접 공격도 카운터
+  get parry() { const b = this.bubble; return !!b && this.attack.t <= b.perfect; }
   get canAct() { return !this.dead && this.stun <= 0 && this.shock <= 0 && this.buried <= 0; }
 
   // hits 배열에 맞은 판정을 쌓아두고 game이 한꺼번에 적용 (동시에 때리면 둘 다 맞게)
@@ -222,6 +226,12 @@ class Fighter {
             at.n = (at.n || 0) + 1;
             hits.push({ from: this, to: foe, w, dir: Math.sign(dx) || this.facing, soft: slot < w.multi - 1, dmg: w.ramp ? w.dmg + (at.n - 1) * w.ramp : 0, ...this.contact(foe) });
           }
+        } else if (w.barrier) {   // 베리어에 닿으면 1 데미지에 밀려남 (한 번 쓸 때 한 번)
+          const b = this.bubble;
+          if (b && !at.done && at.t > b.perfect && game.hittable(foe)
+            && Math.hypot(Math.max(0, Math.abs(foe.x - this.x) - foe.hw), Math.max(0, Math.abs(foe.y + foe.ht / 2 - this.y - 1.05) - foe.ht / 2)) < b.radius) {
+            at.done = true; game.barrierTouch(this, foe);
+          }
         } else if (at.air) {   // 스카이콩콩: 밑을 찍고 튀어오름
           const over = this.vy <= 0 && Math.abs(foe.x - this.x) < foe.hw + 0.9 && this.y > foe.y - 0.5 && this.y < foe.y + foe.ht + 0.9;
           if (!at.done && at.t < w.windup + w.active + 0.25 && ((over && game.hittable(foe)) || this.grounded)) {
@@ -314,11 +324,15 @@ class Fighter {
     const f = this.facing, x = this.x, y = this.y;
     Sfx.swing(w.id);
     if (w.effect === 'foam') Object.assign(this, { burn: 0, slow: 0, poison: 0, poisonN: 0, bleed: 0, vuln: 0, confuse: 0, small: 0, slip: 0, bound: 0 });
-    if (w.look) this.releaseLook(game, w, f, x, y);
+    if (w.barrier) {
+      game.fx.barrier(this); game.fx.ring(x, y + 1.05, 0xffffff, w.barrier.radius * 1.3, 0.3);
+      Sfx.tone('sine', 420, 1100, 0.22, 0.4); Sfx.tone('triangle', 840, 1500, 0.3, 0.2, 0.05);
+    } else if (w.look) this.releaseLook(game, w, f, x, y);
     else if (w.burst) this.vx -= f * 2;
     else if (w.beam) {
       const foe = game.targetOf(this), dx = (foe.x - x) * f, by = y + 1.35;
       game.fx.beam(x + f * 1.3, by, f, w.color); this.vx -= f * 5;
+      game.killBees(this, s => (s.x - x) * f > 0 && Math.abs(s.y - by) < 0.6);
       Sfx.tone('sawtooth', 1800, 200, 0.3, 0.45); Sfx.noise(4000, 0.2, 0.4, 'highpass');
       if (dx > -foe.hw && game.hittable(foe) && by > foe.y - 0.35 && by < foe.y + foe.ht + 0.35) game.lateHits.push({ from: this, to: foe, w, dir: f, x: foe.x, y: Math.min(by, foe.y + foe.ht) });
     } else if (w.rain) {

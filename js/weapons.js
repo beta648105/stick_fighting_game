@@ -309,9 +309,16 @@ const WEAPONS = [
   },
   {
     id: 'bees', name: '벌집', type: 'ranged', color: 0xffb700, anim: 'bomb', pref: 7,
-    desc: '벌 20마리가 떼로 쫓아가서 따끔따끔', speedLabel: '느림', dmgLabel: '0.1 x 20',
+    desc: '벌 20마리가 떼로 쫓아가서 따끔따끔. 공격에 맞으면 벌이 죽음', speedLabel: '느림', dmgLabel: '0.1 x 20',
     dmg: 0.1, cool: 1.0, windup: 0.14, active: 0.05, kx: 3, ky: 2, stun: 0.1,
     effect: 'sting', swarm: 20, shot: { speed: 8.5, up: 4, gravity: 0, life: 2.6, radius: 0.3, turn: 6, shape: 'bee' },
+  },
+  {
+    id: 'barrier', name: '베리어', type: 'mid', color: 0x6fd6ff, anim: 'staff',
+    desc: '1초 동안 원거리 공격을 전부 반격. 근접은 맞기 직전에 딱 맞춰 쓰면 카운터', speedLabel: '느림', dmgLabel: '1 + 반격',
+    dmg: 1, cool: 1.5, windup: 0.05, active: 0.95, reach: 1.7, kx: 9, ky: 4, stun: 0,
+    effect: 'barrier', barrier: { time: 1, perfect: 0.2, radius: 1.7, rate: 1.5, min: 10 },
+    // time: 펼치는 시간, perfect: 근접 카운터가 되는 시간(쓴 직후), rate: 카운터는 상대 데미지의 몇 배, min: 카운터 최소 데미지
   },
 ];
 
@@ -481,6 +488,10 @@ function buildWeapon(id) {
     part(g, box(0.1, 0.1, 0.26), dark, 0, 0.5, 0);
     part(g, cyl(0.05, 0.05, 0.6), dark, 0, 0.42, 0.35).rotation.x = Math.PI / 2;
     part(g, cyl(0.13, 0.06, 0.2), dark, 0, 0.42, 0.7).rotation.x = Math.PI / 2;
+  } else if (id === 'barrier') {
+    part(g, cyl(0.05, 0.06, 0.7), toon(0xeef6fb), 0, 0, 0);
+    part(g, new THREE.SphereGeometry(0.2, 16, 12), glow(0x6fd6ff), 0, 0.58, 0);
+    for (const r of [0, Math.PI / 2]) part(g, new THREE.TorusGeometry(0.33, 0.04, 8, 28), toon(r ? 0xffffff : 0x3aa9e0), 0, 0.58, 0).rotation.y = r;
   } else if (id === 'gatling') {
     part(g, box(0.26, 0.3, 0.5), dark, 0, 0, -0.1);
     for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; part(g, cyl(0.035, 0.035, 0.95, 6), steel, Math.cos(a) * 0.1, 0.04 + Math.sin(a) * 0.1, 0.6).rotation.x = Math.PI / 2; }
