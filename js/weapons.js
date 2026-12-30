@@ -68,8 +68,8 @@ const WEAPONS = [
   },
   {
     id: 'bo', name: '회전 봉', type: 'melee', color: 0xffb43c,
-    desc: '봉을 돌리며 앞뒤로 3번 연속 타격', speedLabel: '느림', dmgLabel: '5 x 3',
-    dmg: 5, cool: 0.95, windup: 0.08, active: 0.42, reach: 1.9, kx: 11, ky: 8, stun: 0.2,
+    desc: '봉을 돌리며 앞뒤로 3번 연속 타격', speedLabel: '매우 느림', dmgLabel: '5 x 3',
+    dmg: 5, cool: 1.5, windup: 0.08, active: 0.42, reach: 1.9, kx: 11, ky: 8, stun: 0.2,
     effect: 'spin', multi: 3,   // multi: 한 번 공격에 때리는 횟수 (마지막 타격만 멀리 날림)
   },
   {
