@@ -253,11 +253,13 @@ body[data-state=bpick] #bpick { display: flex; flex-direction: column; align-ite
 
 /* 토너먼트 */
 .modes.three { display: grid; grid-template-columns: repeat(3, 250px); }
-[data-kind=cup] b.p1 { color: var(--p1i); } [data-kind=cup] b.p2 { color: var(--p2i); }
-[data-kind=cup] :is(.tag.p1, #banner.p1, #winner.p1) { color: color-mix(in srgb, var(--p1) 75%, #fff); }
-[data-kind=cup] :is(.tag.p2, #banner.p2, #winner.p2) { color: color-mix(in srgb, var(--p2) 75%, #fff); }
-[data-kind=cup] .card.lock1 { background: color-mix(in srgb, var(--p1) 45%, #fff); }
-[data-kind=cup] #ready1.yes { color: var(--p1i); }
+b.p1 { color: var(--p1i, var(--ink)); } b.p2 { color: var(--p2i, #fff); }
+:is(.tag, #banner, #winner).p1 { color: var(--p1t, color-mix(in srgb, var(--p1) 80%, #fff)) !important; }
+:is(.tag, #banner, #winner).p2 { color: var(--p2t, color-mix(in srgb, var(--p2) 72%, #fff)) !important; }
+.card.lock1 { background: color-mix(in srgb, var(--p1) 45%, #fff); } .card.lock2 { background: color-mix(in srgb, var(--p2) 35%, #fff); }
+.card.lock1.lock2 { background: linear-gradient(100deg, color-mix(in srgb, var(--p1) 45%, #fff) 50%, color-mix(in srgb, var(--p2) 35%, #fff) 50%); }
+#ready1.yes { color: var(--p1i, var(--ink)); } #ready2.yes { color: var(--p2i, #fff); }
+.s1 :is(.fill, .won) { background: var(--p1t, var(--p1)); } .s2 :is(.fill, .won) { background: var(--p2t, var(--p2)); }
 [data-kind=cup] :is(#ready2, .card .own) { display: none; }
 #cuplist { display: none; }
 [data-kind=cup] #cuplist { position: absolute; right: 2vw; bottom: 3vh; width: 31vw; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; background: var(--paper); border: 3px solid var(--ink); border-radius: 10px; padding: 10px; font-size: 13px; }
@@ -326,3 +328,18 @@ body[data-state=mappick] #mappick { display: flex; flex-direction: column; align
 .cupmid { gap: 5px; }
 .card.any { background: #ffe58a; }
 .card.any i { display: grid; place-items: center; font-style: normal; height: clamp(32px, 6vh, 74px); font: 400 clamp(28px, 5vh, 50px)/1 var(--big); }
+
+/* 색 고르기 */
+body[data-state=colorpick] #colorpick { display: flex; flex-direction: column; align-items: center; padding: 2vh 2vw; gap: 2.4vh; }
+#colorpick h2 { font: 400 clamp(30px, 6vh, 56px)/1 var(--big); color: var(--paper); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+#tints { display: grid; grid-template-columns: repeat(6, clamp(90px, 9.6vw, 140px)); gap: 20px 18px; }
+.tintcell { display: grid; justify-items: center; gap: 7px; padding: 12px 8px 9px; font-size: 17px; }
+.tintcell i { width: clamp(44px, 8.5vh, 76px); aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--ink); }
+.tintcell .own b { box-shadow: none; }
+.tintcell.taken { background: #c3c9cc; }
+.tintcell.taken i { opacity: .55; }
+.tintcell.taken::after { content: '선택됨'; position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%) rotate(-10deg); font: 400 21px/1 var(--big); white-space: nowrap; color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+#tint1 { left: 2vw; } #tint2 { right: 2vw; }
+#tint1.yes { background: var(--p1); color: var(--p1i, var(--ink)); } #tint2.yes { background: var(--p2); color: var(--p2i, #fff); }
+#colorpick .ready h3 { font: 400 28px/1.1 var(--big); }
+.solo #tint2 > span { display: none; }

@@ -166,9 +166,7 @@ class Cup {
   setSides(a, b) {
     this.sides = [a, b];
     [a, b].forEach((p, i) => {
-      const color = p ? p.color : i ? 0x8b3dff : 0xffcf1f, st = document.body.style, k = '--p' + (i + 1);
-      this.game.fighters[i].color.set(color); this.game.fighters[i].hidden = !p;
-      if (p) { st.setProperty(k, cssColor(color)); st.setProperty(k + 'i', inkOn(color)); } else { st.removeProperty(k); st.removeProperty(k + 'i'); }
+      paintSide(this.game, i, p ? p.color : null); this.game.fighters[i].hidden = !p;
       const label = p ? this.name(p) : `${i + 1}P`;
       document.querySelectorAll(`#bar${i + 1} .line b, #ready${i + 1} .who b`).forEach(e => { e.textContent = label; });
     });
