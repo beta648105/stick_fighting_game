@@ -182,9 +182,9 @@ const WEAPONS = [
   },
   {
     id: 'mine', name: '지뢰', type: 'ranged', color: 0xe8413c,
-    desc: '7개까지 설치. 밟으면 같은 층이 다 터지고, 직접 맞히면 붙어서 3초 뒤 폭발', speedLabel: '조금 느림', dmgLabel: '개당 12',
+    desc: '5개까지 설치. 밟으면 같은 층이 다 터지고, 직접 맞히면 붙어서 3초 뒤 폭발', speedLabel: '조금 느림', dmgLabel: '개당 12',
     dmg: 12, cool: 0.8, windup: 0.14, active: 0.05, kx: 9, ky: 13, stun: 0.28,
-    effect: 'blast', shot: { speed: 6, up: 4, gravity: 30, life: 14, radius: 0.4, splash: 2.1, mine: 7, stick: 3 },   // mine: 최대 개수, stick: 상대에게 붙은 뒤 터지기까지의 시간(초)
+    effect: 'blast', shot: { speed: 6, up: 4, gravity: 30, life: 14, radius: 0.4, splash: 2.1, mine: 5, stick: 3 },   // mine: 최대 개수, stick: 상대에게 붙은 뒤 터지기까지의 시간(초)
   },
   {
     id: 'storm', name: '폭풍의 쇄도', type: 'ranged', color: 0x4db4ff,
