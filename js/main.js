@@ -7,7 +7,7 @@ const KEYS = [
   { left: ['Numpad4', 'ArrowLeft'], right: ['Numpad6', 'ArrowRight'], up: ['Numpad8', 'ArrowUp'], down: ['Numpad5', 'ArrowDown'], jump: ['Numpad8', 'ArrowUp'], attack: ['Enter', 'NumpadEnter', 'Numpad0', 'Digit0'], confirm: ['Enter', 'NumpadEnter', 'Numpad0', 'Digit0'] },
 ];
 
-// 무기 칸의 랜덤. 무엇이 나올지는 경기가 시작될 때 정해짐
+// 무기 칸의 랜덤. 둘 다 결정하는 순간 뽑고, 맵을 고르고 경기가 끝날 때까지 그대로 감
 const RANDOM_WEAPON = WEAPONS.length;
 const weaponName = i => i === RANDOM_WEAPON ? '랜덤' : WEAPONS[i].name;
 const anyWeapon = () => WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
@@ -46,6 +46,7 @@ class Game {
     this.solo = false; this.menu = 0; this.page = 'main'; this.kind = 'duel'; this.bot = new Bot();
     this.bpicks = [0, 7]; this.brawl = null;
     this.crown = [0, 0]; this.holder = -1; this.swapT = 0;
+    this.rolled = [null, null];   // 랜덤으로 뽑힌 무기
     this.map = this.mapPick = 0;   // 지금 맵, 고른 맵(RANDOM_MAP이면 랜덤)
     this.cup = new Cup(this);
     this.buildCards(); this.buildMapCards();
@@ -310,8 +311,8 @@ class Game {
         this.ready[i] = !this.ready[i];
         if (this.solo) { this.ready[1] = true; this.fighters[1].atkBuf = 0.2; }   // 컴퓨터는 지금 멈춘 무기로 결정
         if (this.ready[i]) { this.fighters[i].atkBuf = 0.2; Sfx.ok(); }
+        if (this.ready[0] && this.ready[1]) { this.timer = 1.1; this.rolled = this.pick.map(p => p === RANDOM_WEAPON ? anyWeapon() : null); }
         this.updateSelect();
-        if (this.ready[0] && this.ready[1]) this.timer = 1.1;
         return;
       }
       if (!this.ready[i]) this.moveCursor(i, k, c);
@@ -339,8 +340,8 @@ class Game {
     }));
     [0, 1].forEach(p => {
       const any = this.pick[p] === RANDOM_WEAPON, box = $('ready' + (p + 1));
-      const w = any ? { name: '랜덤', desc: '무엇이 나올지는 경기가 시작되면 공개!', dmg: '?', speedLabel: '?' } : WEAPONS[this.pick[p]];
-      this.fighters[p].setWeapon(any ? anyWeapon() : w);
+      const w = !any ? WEAPONS[this.pick[p]] : this.rolled[p] || { name: '랜덤', desc: this.inCup ? '경기마다 새로 뽑음' : '둘 다 결정하면 뽑음!', dmg: '?', speedLabel: '?' };
+      this.fighters[p].setWeapon(any ? this.rolled[p] || anyWeapon() : w);
       box.querySelector('h3').textContent = w.name;
       box.querySelector('p').textContent = w.desc;
       box.querySelector('.dmg').textContent = w.dmgLabel || w.dmg;
@@ -359,6 +360,7 @@ class Game {
       if (s !== 'mappick' && STAGE.index) STAGE.load(0);
       this.hop = 0;
       this.ready = [false, false];
+      if (s !== 'mappick') this.rolled = [null, null];
       this.clearShots(); this.endRaid();
       STAGE.showThrone(false);
       const x = s === 'select' ? 3 : 7.6;
@@ -370,7 +372,8 @@ class Game {
   }
 
   startMatch() { if (this.inCup && this.state === 'end') return this.cup.draw(); this.map = this.inCup ? this.cup.cur.map : usesMaps(this.kind) ? resolveMap(this.mapPick) : 0;
-    this.fighters.forEach((f, i) => f.setWeapon(this.pick[i] === RANDOM_WEAPON ? anyWeapon() : WEAPONS[this.pick[i]]));
+    this.fighters.forEach((f, i) => f.setWeapon(this.pick[i] === RANDOM_WEAPON ? this.rolled[i] || anyWeapon() : WEAPONS[this.pick[i]]));
+    this.rolled = [null, null];   // "한 번 더"를 누르면 새로 뽑음
     this.wins = [0, 0]; this.round = 1; this.startRound(); }
   endRaid() {
     if (this.raid) { this.raid.dispose(); this.raid = null; }
@@ -790,7 +793,7 @@ class Game {
     if (this.inCup) this.cup.progress(dt);
     if (this.state === 'select' && (this.spin = (this.spin || 0) - dt) <= 0) {   // 랜덤이면 손에 든 무기가 계속 바뀜
       this.spin = 0.15;
-      this.fighters.forEach((f, i) => { if (this.pick[i] === RANDOM_WEAPON && !f.attack) f.setWeapon(anyWeapon()); });
+      this.fighters.forEach((f, i) => { if (this.pick[i] === RANDOM_WEAPON && !this.rolled[i] && !f.attack) f.setWeapon(anyWeapon()); });
     }
     const at = t => before < t && this.stateT >= t;
     if (this.state === 'select' && this.solo && !this.ready[1] && (this.hop -= dt) <= 0) {

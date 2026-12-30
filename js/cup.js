@@ -202,7 +202,7 @@ class Cup {
   progress(dt) {
     const g = this.game;
     if (g.state === 'select' && g.ready[0]) {
-      if ((this.t -= dt) <= 0) { if (++this.turn < this.order.length) this.askPick(); else g.setState('mappick'); }
+      if ((this.t -= dt) <= 0) { if (++this.turn < this.order.length) this.askPick(); else { this.setSides(null, null); g.setState('mappick'); } }
     } else if (g.state === 'bracket') {
       this.t += dt;
       const { r, i, m } = this.cur;
