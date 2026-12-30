@@ -40,6 +40,7 @@ class Game {
     this.solo = false; this.menu = 0; this.page = 'main'; this.kind = 'duel'; this.bot = new Bot();
     this.bpicks = [0, 7]; this.brawl = null;
     this.crown = [0, 0]; this.holder = -1; this.swapT = 0;
+    this.cup = new Cup(this);
     this.buildCards();
     this.bind();
     this.resize();
@@ -81,6 +82,7 @@ class Game {
     this.down = new Set();
     addEventListener('keydown', e => {
       const c = e.code;
+      if (e.target.tagName === 'INPUT') return;   // 이름 적는 중
       if (/^(Space|Arrow|Numpad|Tab|Enter)/.test(c)) e.preventDefault();
       if (e.repeat) return;
       this.down.add(c); Sfx.unlock(); this.press(c);
@@ -98,8 +100,13 @@ class Game {
     $('home').onclick = () => { this.pause(false); this.setState('title'); };
   }
 
-  keys(i) { return this.solo ? (i ? null : SOLO_KEYS) : KEYS[i]; }
-  who(i) { return i && this.solo ? '컴퓨터' : `${i + 1}P`; }
+  keys(i) {
+    if (this.inCup) { const [a, b] = this.cup.sides; return this.cup.sides[i].cpu ? null : a.cpu || b.cpu ? SOLO_KEYS : KEYS[i]; }
+    return this.solo ? (i ? null : SOLO_KEYS) : KEYS[i];
+  }
+  get inCup() { return this.kind === 'cup'; }
+  get needWins() { return this.inCup ? this.cup.need : WIN_ROUNDS; }
+  who(i) { return this.inCup ? this.cup.name(this.cup.sides[i]) : i && this.solo ? '컴퓨터' : `${i + 1}P`; }
   get raidMode() { return this.kind === 'raid'; }
 
   // ── 메뉴 ──
@@ -115,7 +122,8 @@ class Game {
       b.onmouseenter = () => { this.menu = i; this.updateMenu(); };
       return b;
     }));
-    $('modes').classList.toggle('grid', !!p.cols);
+    $('modes').classList.toggle('grid', p.cols === 4);
+    $('modes').classList.toggle('three', p.cols === 3);
     this.setState('menu');
     if (page === 'rampage' && this.bossPick) this.menu = this.bossPick;
     this.updateMenu();
@@ -123,7 +131,14 @@ class Game {
   updateMenu() { [...$('modes').children].forEach((b, i) => b.classList.toggle('sel', this.menu === i)); }
   menuBack() { Sfx.tick(); if (this.menuData.back) this.openMenu(this.menuData.back); else this.setState('title'); }
   // 무기 다시 고르기. 랜덤 무기전은 고를 무기가 없어서 메뉴로
-  reselect() { if (this.kind === 'random' || this.kind === 'rampage') this.openMenu(this.page); else this.setState(this.kind === 'brawl' ? 'bpick' : 'select'); }
+  reselect() { if (this.inCup) { if (this.state === 'end') this.cup.startPick(); else this.cup.open(); } else if (this.kind === 'random' || this.kind === 'rampage') this.openMenu(this.page); else this.setState(this.kind === 'brawl' ? 'bpick' : 'select'); }
+
+  startCupMode() {
+    this.kind = 'cup'; this.solo = false;
+    document.body.classList.remove('raid', 'solo');
+    document.body.dataset.kind = 'cup';
+  }
+  leaveCup() { document.body.classList.remove('single'); this.kind = document.body.dataset.kind = 'duel'; this.cup.setSides(null, null); this.fighters.forEach(f => { f.hidden = false; }); $('selecttitle').textContent = '무기를 골라라'; }
 
   // kind: duel, raid, throne, random, rampage(boss는 고른 보스 번호)
   startGame(kind, solo, boss = 0) {
@@ -189,8 +204,10 @@ class Game {
     if (c === 'KeyM') { Sfx.muted = !Sfx.muted; return; }
     if (c === 'Escape') {
       if (this.state === 'menu') this.menuBack();
+      else if (this.state === 'cupsetup') { this.cup.save(); Sfx.tick(); this.openMenu('other'); }
+      else if (this.inCup && this.state === 'select') { if (!this.ready[0]) { Sfx.tick(); this.cup.back(); } }
       else if ((this.state === 'select' || this.state === 'bpick') && !(this.ready[0] && this.ready[1])) this.openMenu(this.page);
-      else if (this.paused || ['count', 'fight'].includes(this.state)) this.pause(!this.paused);
+      else if (this.paused || ['count', 'fight', 'bracket'].includes(this.state)) this.pause(!this.paused);
       return;
     }
     if (this.paused) return;
@@ -204,7 +221,13 @@ class Game {
         this.menu = (this.menu + this.menuData.cols) % n; this.updateMenu(); Sfx.tick();   // 두 줄이라 위아래가 같음
       } else if (d && items[d[2] - 1]) { Sfx.ok(); items[d[2] - 1].go(); }
       else if (['Space', 'Enter', 'NumpadEnter', 'KeyC', 'Numpad0', 'Digit0'].includes(c)) { Sfx.ok(); items[this.menu].go(); }
-    } else if (this.state === 'select') this.selectKey(c);
+    } else if (this.state === 'cupsetup') {
+      if (SOLO_KEYS.left.includes(c)) this.cup.resize(-1);
+      else if (SOLO_KEYS.right.includes(c)) this.cup.resize(1);
+      else if (['Space', 'Enter', 'NumpadEnter', 'KeyC'].includes(c)) $('cupstart').onclick();
+    } else if (this.state === 'bracket') { if (['Space', 'Enter', 'NumpadEnter', 'KeyC'].includes(c)) this.cup.play(); }
+    else if (this.state === 'select' && this.inCup) this.cup.pickKey(c);
+    else if (this.state === 'select') this.selectKey(c);
     else if (this.state === 'bpick') this.bossKey(c);
     else if (this.brawl && this.state === 'fight') this.brawl.sides.forEach((s, i) => {
       const k = s.cpu ? null : this.keys(i);
@@ -241,25 +264,28 @@ class Game {
         if (this.ready[0] && this.ready[1]) this.timer = 1.1;
         return;
       }
-      if (this.ready[i]) return;
-      const R = PICK_ROWS.length;
-      let row = PICK_ROWS.findIndex(r => r.includes(this.pick[i])), col = PICK_ROWS[row].indexOf(this.pick[i]);
-      const n = PICK_ROWS[row].length;
-      if (k.left.includes(c)) col = (col + n - 1) % n;
-      else if (k.right.includes(c)) col = (col + 1) % n;
-      else if (k.up.includes(c)) row = (row + R - 1) % R;
-      else if (k.down.includes(c)) row = (row + 1) % R;
-      else return;
-      this.pick[i] = PICK_ROWS[row][Math.min(col, PICK_ROWS[row].length - 1)];
-      Sfx.tick();
-      this.updateSelect();
+      if (!this.ready[i]) this.moveCursor(i, k, c);
     });
+  }
+  moveCursor(i, k, c) {
+    const R = PICK_ROWS.length;
+    let row = PICK_ROWS.findIndex(r => r.includes(this.pick[i])), col = PICK_ROWS[row].indexOf(this.pick[i]);
+    const n = PICK_ROWS[row].length;
+    if (k.left.includes(c)) col = (col + n - 1) % n;
+    else if (k.right.includes(c)) col = (col + 1) % n;
+    else if (k.up.includes(c)) row = (row + R - 1) % R;
+    else if (k.down.includes(c)) row = (row + 1) % R;
+    else return;
+    this.pick[i] = PICK_ROWS[row][Math.min(col, PICK_ROWS[row].length - 1)];
+    Sfx.tick();
+    this.updateSelect();
   }
 
   updateSelect() {
     this.cards.forEach((el, i) => [0, 1].forEach(p => {
-      el.classList.toggle('on' + (p + 1), this.pick[p] === i);
-      el.classList.toggle('lock' + (p + 1), this.pick[p] === i && this.ready[p]);
+      const on = this.pick[p] === i && !(p && this.inCup);   // 토너먼트는 한 명씩 고름
+      el.classList.toggle('on' + (p + 1), on);
+      el.classList.toggle('lock' + (p + 1), on && this.ready[p]);
     }));
     [0, 1].forEach(p => {
       const w = WEAPONS[this.pick[p]], box = $('ready' + (p + 1));
@@ -277,7 +303,8 @@ class Game {
     this.state = s;
     this.stateT = 0;
     document.body.dataset.state = s;
-    if (s === 'title' || s === 'select' || s === 'menu' || s === 'bpick') {
+    if (this.inCup && (s === 'title' || s === 'menu')) this.leaveCup();
+    if (['title', 'select', 'menu', 'bpick', 'cupsetup', 'bracket'].includes(s)) {
       this.hop = 0;
       this.ready = [false, false];
       this.clearShots(); this.endRaid();
@@ -289,7 +316,7 @@ class Game {
     }
   }
 
-  startMatch() { this.wins = [0, 0]; this.round = 1; this.startRound(); }
+  startMatch() { if (this.inCup && this.state === 'end') return this.cup.draw(); this.wins = [0, 0]; this.round = 1; this.startRound(); }
   endRaid() {
     if (this.raid) { this.raid.dispose(); this.raid = null; }
     if (this.ramp) { this.ramp.dispose(); this.ramp = null; }
@@ -352,6 +379,7 @@ class Game {
     [0, 1].forEach(i => { $('wname' + (i + 1)).textContent = this.brawl ? BOSSES[this.bpicks[i]].name : this.fighters[i].weapon.name; });
     this.setState('count');
     if (this.kind === 'throne') this.banner('왕좌를 뺏어라!');
+    else if (this.inCup && this.round === 1) this.banner(this.cup.roundName(this.cup.cur.r));
     else this.banner(this.wins[0] && this.wins[1] ? '마지막 라운드' : `라운드 ${this.round}`);
   }
   banner(text, cls = '') {
@@ -701,6 +729,7 @@ class Game {
   progress(dt) {
     const before = this.stateT;
     this.stateT += dt;
+    if (this.inCup) this.cup.progress(dt);
     const at = t => before < t && this.stateT >= t;
     if (this.state === 'select' && this.solo && !this.ready[1] && (this.hop -= dt) <= 0) {
       // 컴퓨터가 무기를 고르는 중인 연출. 1P가 결정하는 순간 멈춤
@@ -732,7 +761,11 @@ class Game {
         if (this.winner < 0) this.banner('무승부! 다시 한 판');
         else {
           this.fighters[this.winner].cheer = true;
-          if (this.wins[this.winner] >= WIN_ROUNDS) {
+          if (this.wins[this.winner] >= this.needWins) {
+            if (this.inCup) {
+              if (this.cup.final) this.cup.won(this.winner); else { Sfx.win(); this.banner(`${this.who(this.winner)} 승리!`, 'p' + (this.winner + 1)); }
+              return;
+            }
             Sfx.win();
             $('winner').textContent = `${this.who(this.winner)} 승리!`;
             $('winner').className = 'p' + (this.winner + 1);
@@ -744,7 +777,9 @@ class Game {
           this.banner(`${this.who(this.winner)} 라운드 승리`, 'p' + (this.winner + 1));
         }
       }
-      if (at(3.6)) { if (this.winner >= 0) this.round++; this.startRound(); }
+      if (at(3.6)) {
+        if (this.inCup && this.winner >= 0 && this.wins[this.winner] >= this.needWins) return this.cup.won(this.winner);
+        if (this.winner >= 0) this.round++; this.startRound(); }
     }
   }
 
@@ -760,7 +795,7 @@ class Game {
   moveCamera(dt) {
     const [a, b] = this.fighters, asp = Math.max(0.8, this.camera.aspect), half = Math.tan(this.camera.fov * Math.PI / 360);
     let x, y, dist;
-    if (this.state === 'title' || this.state === 'menu' || this.state === 'bpick') { x = Math.sin(this.time * 0.15) * 4; y = 3.2; dist = 24; }
+    if (['title', 'menu', 'bpick', 'cupsetup', 'bracket'].includes(this.state)) { x = Math.sin(this.time * 0.15) * 4; y = 3.2; dist = 24; }
     else if (this.ramp) { x = this.ramp.boss.x * 0.12; y = 4; dist = Math.max(23, 13.4 / (half * asp)); }
     else if (this.raid) { x = (a.x + b.x) * 0.08; y = 4; dist = Math.max(23, 13.4 / (half * asp)); }   // 레이드는 전장이 항상 다 보이게
     else if (this.state === 'select') { x = 0; y = 3.5; dist = 9.6 / (half * asp); }
@@ -808,7 +843,7 @@ class Game {
       [...$('pips' + n).children].forEach((p, j) => p.classList.toggle('won', j < this.wins[i]));
       $('st' + n).textContent = [f.burn > 0 && '화상', f.shock > 0 && '기절', f.slow > 0 && '둔화', f.confuse > 0 && '혼란', f.poison > 0 && `독 x${f.poisonN}`, f.bleed > 0 && '출혈', f.vuln > 0 && '약화', f.float > 0 && '둥둥', f.bound > 0 && '묶임', f.haste > 0 && '가속', f.small > 0 && '작아짐', f.slip > 0 && '미끌', f.ice > 0 && '빙결', f.power > 0 && '강화'].filter(Boolean).join(' ');
       const v = new THREE.Vector3(f.x, f.y + (this.raid && f.dead ? 1.3 : 2.55), 0).project(this.camera), tag = $('tag' + n);
-      const label = this.kind === 'throne' && f.dead ? `부활 ${Math.max(1, Math.ceil(this.fallen[i]))}` : this.raid && f.dead ? (f.revive > 0 ? `살리는 중 ${Math.round(f.revive / RAID.reviveTime * 100)}%` : '옆에서 살려줘!') : i && this.solo ? 'CPU' : `${n}P`;
+      const label = this.kind === 'throne' && f.dead ? `부활 ${Math.max(1, Math.ceil(this.fallen[i]))}` : this.raid && f.dead ? (f.revive > 0 ? `살리는 중 ${Math.round(f.revive / RAID.reviveTime * 100)}%` : '옆에서 살려줘!') : this.inCup && this.cup.sides[i] ? this.who(i) : i && this.solo ? 'CPU' : `${n}P`;
       if (tag.textContent !== label) tag.textContent = label;
       tag.style.left = Math.max(2, Math.min(98, (v.x + 1) * 50)) + '%';
       tag.style.top = Math.max(15, Math.min(96, (1 - v.y) * 50)) + '%';

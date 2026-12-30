@@ -455,7 +455,7 @@ class Fighter {
     const lie = this.dead ? -Math.PI / 2 : 0;
     this.tilt.rotation.x += (lie - this.tilt.rotation.x) * (1 - Math.exp(-7 * dt));
     this.tilt.position.y = -this.tilt.rotation.x / (Math.PI / 2) * 0.16;
-    this.root.visible = !(this.invuln > 0 && Math.floor(time * 16) % 2);
+    this.root.visible = !this.hidden && !(this.invuln > 0 && Math.floor(time * 16) % 2);
 
     const m = this.body;
     m.color.copy(this.color);

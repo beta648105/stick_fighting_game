@@ -8,6 +8,7 @@ const MODES = {
   brawl:  { name: '보스 난투', rule: '보스를 하나씩 골라서 치고받기! 공격과 필살기가 보스마다 다름. 3판 2선승', solo: '컴퓨터와 대결', duo: '친구와 대결' },
   rampage: { name: '보스 되기' },
   random: { name: '랜덤 무기전', rule: '7초마다 둘 다 무기가 랜덤으로 바뀜. 3판 2선승', solo: '컴퓨터와 대결', duo: '친구와 대결' },
+  cup:    { name: '토너먼트' },
 };
 const THRONE = { goal: 30, half: 2.9, y: 6.4, height: 3.2, respawn: 2 };   // 이기는 데 필요한 초, 왕좌 구역 크기, 부활 시간
 const RANDOM = { every: 7 };   // 무기가 바뀌는 간격(초)
@@ -23,8 +24,8 @@ function menuPage(game, page) {
     ],
   };
   if (page === 'other') return {
-    title: '그 외', back: 'main',
-    items: Object.keys(MODES).map(k => ({ name: MODES[k].name, go: () => game.openMenu(k) })),
+    title: '그 외', back: 'main', cols: 3,
+    items: Object.keys(MODES).map(k => ({ name: MODES[k].name, go: () => k === 'cup' ? game.cup.open() : game.openMenu(k) })),
   };
   if (page === 'rampage') return {
     title: '보스 되기', rule: `보스가 되어 ${RAMPAGE.time}초 동안 쪼꼬미를 몇 마리나 잡을까? 황금 쪼꼬미는 ${RAMPAGE.goldScore}마리!`, back: 'other', cols: 4,
