@@ -155,12 +155,87 @@ function bossIcons(game) {
   return game.bossPics;
 }
 
-class Rampage {
-  constructor(game, index) {
-    Object.assign(this, { game, fx: game.fx, index, kit: KITS[index], count: 0, time: RAMPAGE.time, minions: [], shots: [], pull: 0, cd: 0, spawnT: 0, jump: 0, flaps: 0, best: Records.get(index), t: 0 });
-    const def = { ...BOSSES[index], fly: true, brain: b => this.brain(b) };
-    this.boss = new Enemy(this, def, 0, 0);
+// ── 사람이나 컴퓨터가 조종하는 보스 (보스 되기, 보스 난투가 같이 씀) ──
+// minions는 이 보스가 때릴 수 있는 대상 목록, smash는 네모 안의 대상을 때리는 함수
+class BossPilot {
+  constructor(game, index, x = 0) {
+    Object.assign(this, { game, fx: game.fx, index, kit: KITS[index], minions: [], shots: [], pull: 0, cd: 0, atk: 0, jump: 0, flaps: 0, t: 0, cast: null });
+    this.boss = new Enemy(this, { ...BOSSES[index], fly: true, brain: b => this.brain(b) }, x, 0);
     Object.assign(this.boss, { lock: false, dash: 0, grounded: true, wait: 0, facing: 1 });
+  }
+  dispose() { this.boss.dispose(); this.shots.forEach(s => this.drop(s)); this.shots = []; }
+  begin() {}   // 공격이나 필살기를 시작할 때
+
+  *brain(b) {
+    while (true) {
+      if (this.game.state === 'fight' && this.input('down') && this.cd <= 0) { this.cd = this.kit.cool; this.begin(true); yield* this.kit.special(b, this); }
+      else if (this.game.state === 'fight' && (this.input('attack') || this.atk > 0)) { this.atk = 0; this.begin(false); yield* this.kit.attack(b, this); b.lock = false; b.dash = 0; yield this.kit.rest ?? RAMPAGE.rest; }
+      b.lock = false; b.dash = 0;
+      yield 0.01;
+    }
+  }
+
+  // 이동과 중력. dir은 -1, 0, 1
+  move(dt, dir, flaps = this.kit.flaps, top = 8.5) {
+    const b = this.boss, k = this.kit;
+    this.cd = Math.max(0, this.cd - dt); this.pull = Math.max(0, this.pull - dt); this.atk = Math.max(0, this.atk - dt); this.jump = Math.max(0, this.jump - dt);
+    if (!b.lock && dir) b.facing = dir;
+    const want = b.dash || (b.lock ? 0 : dir * k.speed); b.vx += (want - b.vx) * Math.min(1, dt * (b.dash ? 40 : 14));
+    if (this.jump > 0 && !b.lock && (b.grounded || this.flaps > 0)) { if (!b.grounded) this.flaps--; b.vy = k.jump; b.grounded = false; this.jump = 0; Sfx.jump(); }
+    if (!b.free) b.vy = Math.max(-(k.fall && !b.lock ? k.fall : 26), b.vy - (k.fall ? 26 : 42) * dt); else b.vy = 0;
+    const falling = b.vy < -8;
+    b.step(dt);
+    if (b.y <= 0) { if (falling) this.stomp(); b.y = 0; b.vy = 0; if (!b.grounded) this.fx.dust(b.x, 0, 8); b.grounded = true; this.flaps = flaps; } else b.grounded = false;
+    b.y = Math.min(b.y, top);
+    if (this.pull > 0) for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), d = rand(3, 9); this.fx.particle({ x: b.x + b.facing * 1.6 + Math.cos(a) * d, y: 1.4 + Math.abs(Math.sin(a)) * d * 0.6, vx: -Math.cos(a) * d * 2.4, vy: -Math.abs(Math.sin(a)) * d * 1.3, size: 0.14, life: 0.4, color: 0x9fe4f0 }); }
+  }
+  stomp() {}
+
+  // ── 보스 탄환 ──
+  shot(o) {
+    const s = { t: 0, vy: 0, g: 0, life: 2, delay: 0, cast: this.cast, ...o };
+    s.mesh = bossShot(s); s.mesh.position.set(s.x, s.y, 0.3); this.game.scene.add(s.mesh); this.shots.push(s);
+  }
+  drop(s) { this.game.scene.remove(s.mesh); s.mesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== INK) o.material.dispose(); } }); }
+  stepShot(s, dt) {
+    s.t += dt; this.cast = s.cast;
+    if (s.homing && s.t > s.delay) {
+      if (!s.goal || s.goal.dead) { // 아직 아무도 안 노리는 가까운 쪼꼬미
+        const taken = new Set(this.shots.map(o => o.goal)); let best = Infinity; s.goal = null;
+        for (const m of this.minions) if (!m.dead) { const d = Math.hypot(m.x - s.x, m.y - s.y) + (taken.has(m) ? 8 : 0); if (d < best) { best = d; s.goal = m; } }
+      }
+      if (s.goal) {
+        const sp = Math.max(13, Math.hypot(s.vx, s.vy)), a = Math.atan2(s.vy, s.vx); let d = Math.atan2(s.goal.y + (s.goal.ht || 1.2) / 2 - s.y, s.goal.x - s.x) - a; d = Math.atan2(Math.sin(d), Math.cos(d));
+        const n = a + clamp(d, -s.homing * dt, s.homing * dt); s.vx = Math.cos(n) * sp; s.vy = Math.sin(n) * sp;
+      }
+    }
+    s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+    s.mesh.position.set(s.x, s.y, 0.3);
+    if (s.shape !== 'wave') { s.mesh.rotation.z = Math.atan2(s.vy, s.vx); if (Math.random() < 0.3) this.fx.particle({ x: s.x, y: s.y, size: 0.13, life: 0.3, color: s.color }); }
+    const hit = this.minions.some(m => !m.dead && Math.abs(m.x - s.x) < s.r + (m.hw || 0.25) && m.y < s.y + s.r && m.y + (m.ht || 1.1) > s.y - s.r), floor = !s.pierce && s.y < 0.1 && s.vy < 0;
+    if (s.pierce) { if (hit) this.smash(s.x, s.y - s.r, s.r * 2, s.r * 2 * (s.tall || 1), true); }
+    else if (hit || floor) {
+      if (s.shape === 'missile') this.fx.explosion(s.x, s.y, 1.1); else this.fx.burst(s.x, s.y, 10, [s.color, 0xffffff], 7, { size: 0.13 });
+      this.smash(s.x, s.y - s.blast, s.blast * 2, s.blast * 2, true); this.drop(s); return false;
+    }
+    if (s.t > s.life || Math.abs(s.x) > 13 && !s.homing || s.pierce && Math.abs(s.x) > 11) { this.drop(s); return false; }
+    return true;
+  }
+
+  // 공통 이펙트
+  quake(x, y, r, color = 0xffe0a0) { this.fx.shake = Math.max(this.fx.shake, 0.4); this.fx.ring(x, y + 0.1, color, r, 0.4, true); this.fx.dust(x, y, 16); Sfx.boom(); }
+  cut(x0, x1, y) {   // 닌자 베기
+    const mid = (x0 + x1) / 2, w = Math.abs(x1 - x0) + 2;
+    for (const [h, c] of [[0.22, 0xff2a3f], [0.09, 0xffffff]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h * 2), glow(c, { transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.position.set(mid, y + 1, c === 0xffffff ? 0.75 : 0.7); this.fx.temp(m, 0.22, (k, o) => { o.scale.y = 1 - k; o.material.opacity = 1 - k; }); }
+    Sfx.swing('sword'); this.smash(mid, y - 0.3, w, 2.8, true);
+  }
+}
+
+class Rampage extends BossPilot {
+  constructor(game, index) {
+    super(game, index);
+    Object.assign(this, { count: 0, time: RAMPAGE.time, spawnT: 0, best: Records.get(index) });
+    const def = this.boss.def;
     STAGE.setSky(def.sky);
     // 쪼꼬미는 수가 많아서 한꺼번에 그림
     const inst = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.frustumCulled = false; game.scene.add(m); return m; };
@@ -172,20 +247,12 @@ class Rampage {
     $('rampname').textContent = def.name; $('rampbest').textContent = this.best || '-';
   }
   dispose() {
-    this.boss.dispose();
-    this.shots.forEach(s => this.drop(s));
+    super.dispose();
     for (const m of [this.head, this.headInk, this.limb, this.limbInk]) { this.game.scene.remove(m); m.geometry.dispose(); if (m.material !== INK) m.material.dispose(); m.dispose(); }
     STAGE.setSky();
   }
 
-  *brain(b) {
-    while (true) {
-      if (this.game.state === 'fight' && this.input('down') && this.cd <= 0) { this.cd = this.kit.cool; yield* this.kit.special(b, this); }
-      else if (this.game.state === 'fight' && (this.input('attack') || this.atk > 0)) { this.atk = 0; yield* this.kit.attack(b, this); b.lock = false; b.dash = 0; yield this.kit.rest ?? RAMPAGE.rest; }
-      b.lock = false; b.dash = 0;
-      yield 0.01;
-    }
-  }
+  stomp() { const b = this.boss; this.smash(b.x, 0, b.hw * 1.6, 1, true); }   // 착지하면서 밟기
   input(k) { return SOLO_KEYS[k].some(c => this.game.down.has(c)); }
 
   // ── 쪼꼬미 ──
@@ -231,62 +298,13 @@ class Rampage {
     return true;
   }
 
-  // ── 보스 탄환 ──
-  shot(o) {
-    const s = { t: 0, vy: 0, g: 0, life: 2, delay: 0, ...o };
-    s.mesh = bossShot(s); s.mesh.position.set(s.x, s.y, 0.3); this.game.scene.add(s.mesh); this.shots.push(s);
-  }
-  drop(s) { this.game.scene.remove(s.mesh); s.mesh.traverse(o => { if (o.isMesh) { o.geometry.dispose(); if (o.material !== INK) o.material.dispose(); } }); }
-  stepShot(s, dt) {
-    s.t += dt;
-    if (s.homing && s.t > s.delay) {
-      if (!s.goal || s.goal.dead) { // 아직 아무도 안 노리는 가까운 쪼꼬미
-        const taken = new Set(this.shots.map(o => o.goal)); let best = Infinity; s.goal = null;
-        for (const m of this.minions) if (!m.dead) { const d = Math.hypot(m.x - s.x, m.y - s.y) + (taken.has(m) ? 8 : 0); if (d < best) { best = d; s.goal = m; } }
-      }
-      if (s.goal) {
-        const sp = Math.max(13, Math.hypot(s.vx, s.vy)), a = Math.atan2(s.vy, s.vx); let d = Math.atan2(s.goal.y + 0.6 - s.y, s.goal.x - s.x) - a; d = Math.atan2(Math.sin(d), Math.cos(d));
-        const n = a + clamp(d, -s.homing * dt, s.homing * dt); s.vx = Math.cos(n) * sp; s.vy = Math.sin(n) * sp;
-      }
-    }
-    s.vy -= s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
-    s.mesh.position.set(s.x, s.y, 0.3);
-    if (s.shape !== 'wave') { s.mesh.rotation.z = Math.atan2(s.vy, s.vx); if (Math.random() < 0.3) this.fx.particle({ x: s.x, y: s.y, size: 0.13, life: 0.3, color: s.color }); }
-    const hit = this.minions.some(m => !m.dead && Math.abs(m.x - s.x) < s.r + 0.25 && m.y < s.y + s.r && m.y + 1.1 > s.y - s.r), floor = !s.pierce && s.y < 0.1 && s.vy < 0;
-    if (s.pierce) { if (hit) this.smash(s.x, s.y - s.r, s.r * 2, s.r * 2 * (s.tall || 1), true); }
-    else if (hit || floor) {
-      if (s.shape === 'missile') this.fx.explosion(s.x, s.y, 1.1); else this.fx.burst(s.x, s.y, 10, [s.color, 0xffffff], 7, { size: 0.13 });
-      this.smash(s.x, s.y - s.blast, s.blast * 2, s.blast * 2, true); this.drop(s); return false;
-    }
-    if (s.t > s.life || Math.abs(s.x) > 13 && !s.homing || s.pierce && Math.abs(s.x) > 11) { this.drop(s); return false; }
-    return true;
-  }
-
-  // 공통 이펙트
-  quake(x, y, r, color = 0xffe0a0) { this.fx.shake = Math.max(this.fx.shake, 0.4); this.fx.ring(x, y + 0.1, color, r, 0.4, true); this.fx.dust(x, y, 16); Sfx.boom(); }
-  cut(x0, x1, y) {   // 닌자 베기
-    const mid = (x0 + x1) / 2, w = Math.abs(x1 - x0) + 2;
-    for (const [h, c] of [[0.22, 0xff2a3f], [0.09, 0xffffff]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h * 2), glow(c, { transparent: true, depthWrite: false, side: THREE.DoubleSide })); m.position.set(mid, y + 1, c === 0xffffff ? 0.75 : 0.7); this.fx.temp(m, 0.22, (k, o) => { o.scale.y = 1 - k; o.material.opacity = 1 - k; }); }
-    Sfx.swing('sword'); this.smash(mid, y - 0.3, w, 2.8, true);
-  }
-
   step(dt) {
-    const g = this.game, b = this.boss, k = this.kit, play = g.state === 'fight';
+    const g = this.game, play = g.state === 'fight';
     this.t += dt;
     if (play) {
-      const before = this.time; this.time = Math.max(0, this.time - dt); this.cd = Math.max(0, this.cd - dt); this.pull = Math.max(0, this.pull - dt); this.atk = Math.max(0, (this.atk || 0) - dt); this.jump = Math.max(0, this.jump - dt);
+      const before = this.time; this.time = Math.max(0, this.time - dt);
       if (this.time < 10 && Math.ceil(before) !== Math.ceil(this.time)) Sfx.tick();
-      // 이동
-      const dir = (this.input('right') ? 1 : 0) - (this.input('left') ? 1 : 0);
-      if (!b.lock && dir) b.facing = dir;
-      const want = b.dash || (b.lock ? 0 : dir * k.speed); b.vx += (want - b.vx) * Math.min(1, dt * (b.dash ? 40 : 14));
-      if (this.jump > 0 && !b.lock && (b.grounded || this.flaps > 0)) { if (!b.grounded) this.flaps--; b.vy = k.jump; b.grounded = false; this.jump = 0; Sfx.jump(); }
-      if (!b.free) b.vy = Math.max(-(k.fall && !b.lock ? k.fall : 26), b.vy - (k.fall ? 26 : 42) * dt); else b.vy = 0;
-      const falling = b.vy < -8;
-      b.step(dt);
-      if (b.y <= 0) { if (falling) this.smash(b.x, 0, b.hw * 1.6, 1, true); b.y = 0; b.vy = 0; if (!b.grounded) this.fx.dust(b.x, 0, 8); b.grounded = true; this.flaps = k.flaps; } else b.grounded = false;
-      b.y = Math.min(b.y, 8.5);
-      if (this.pull > 0) for (let i = 0; i < 2; i++) { const a = rand(0, 6.28), d = rand(3, 9); this.fx.particle({ x: b.x + b.facing * 1.6 + Math.cos(a) * d, y: 1.4 + Math.abs(Math.sin(a)) * d * 0.6, vx: -Math.cos(a) * d * 2.4, vy: -Math.abs(Math.sin(a)) * d * 1.3, size: 0.14, life: 0.4, color: 0x9fe4f0 }); }
+      this.move(dt, (this.input('right') ? 1 : 0) - (this.input('left') ? 1 : 0));
       // 쪼꼬미 채우기
       const goal = RAMPAGE.start + (RAMPAGE.max - RAMPAGE.start) * Math.min(1, this.t / 30);
       if ((this.spawnT -= dt) <= 0 && this.minions.reduce((n, m) => n + (m.dead ? 0 : 1), 0) < goal) { this.spawnT = 1 / RAMPAGE.spawn; if (this.minions.length < RAMPAGE.max + 38) this.spawn(); }

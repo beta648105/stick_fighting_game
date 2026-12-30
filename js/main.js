@@ -38,6 +38,7 @@ class Game {
     this.wins = [0, 0]; this.round = 1;
     this.lag = [100, 100];
     this.solo = false; this.menu = 0; this.page = 'main'; this.kind = 'duel'; this.bot = new Bot();
+    this.bpicks = [0, 7]; this.brawl = null;
     this.crown = [0, 0]; this.holder = -1; this.swapT = 0;
     this.buildCards();
     this.bind();
@@ -89,7 +90,7 @@ class Game {
     addEventListener('resize', () => this.resize());
     $('start').onclick = () => { Sfx.unlock(); Sfx.ok(); this.openMenu('main'); };
     $('menuback').onclick = () => this.menuBack();
-    $('selectback').onclick = () => this.press('Escape');
+    $('selectback').onclick = $('bpickback').onclick = () => this.press('Escape');
     $('again').onclick = () => this.startMatch();
     $('change').onclick = () => this.reselect();
     $('resume').onclick = () => this.pause(false);
@@ -122,7 +123,7 @@ class Game {
   updateMenu() { [...$('modes').children].forEach((b, i) => b.classList.toggle('sel', this.menu === i)); }
   menuBack() { Sfx.tick(); if (this.menuData.back) this.openMenu(this.menuData.back); else this.setState('title'); }
   // 무기 다시 고르기. 랜덤 무기전은 고를 무기가 없어서 메뉴로
-  reselect() { if (this.kind === 'random' || this.kind === 'rampage') this.openMenu(this.page); else this.setState('select'); }
+  reselect() { if (this.kind === 'random' || this.kind === 'rampage') this.openMenu(this.page); else this.setState(this.kind === 'brawl' ? 'bpick' : 'select'); }
 
   // kind: duel, raid, throne, random, rampage(boss는 고른 보스 번호)
   startGame(kind, solo, boss = 0) {
@@ -130,19 +131,65 @@ class Game {
     this.stage = 0; this.raidTime = 0;
     document.body.classList.toggle('raid', this.raidMode);
     document.body.dataset.kind = kind;
-    $('changetext').textContent = $('quit').textContent = kind === 'rampage' ? '보스 다시 고르기' : kind === 'random' ? '게임 다시 고르기' : '무기 다시 고르기';
+    $('changetext').textContent = $('quit').textContent = kind === 'rampage' || kind === 'brawl' ? '보스 다시 고르기' : kind === 'random' ? '게임 다시 고르기' : '무기 다시 고르기';
     document.body.classList.toggle('solo', this.solo);
     document.querySelectorAll('.name2, .own .p2').forEach(el => { el.textContent = this.solo ? 'CPU' : '2P'; });
-    if (kind === 'random' || kind === 'rampage') this.startMatch(); else this.setState('select');
+    if (kind === 'brawl') { this.buildBossCards(); this.setState('bpick'); }
+    else if (kind === 'random' || kind === 'rampage') this.startMatch(); else this.setState('select');
   }
 
   pause(on) { this.paused = on; $('pause').hidden = !on; }
+
+  // ── 보스 난투: 보스 고르기 ──
+  buildBossCards() {
+    if (!this.bossCards) {
+      const pics = bossIcons(this);
+      this.bossCards = BOSSES.map((b, i) => {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.innerHTML = `<div class="own"><b class="p1">1P</b><b class="p2">2P</b></div><img src="${pics[i]}" alt=""><h3>${b.name}</h3>`;
+        $('bosses').appendChild(el);
+        return el;
+      });
+    }
+    this.bossCards.forEach(el => { el.querySelector('.p2').textContent = this.solo ? 'CPU' : '2P'; });
+  }
+  updateBossPick() {
+    this.bossCards.forEach((el, i) => [0, 1].forEach(p => {
+      el.classList.toggle('on' + (p + 1), this.bpicks[p] === i);
+      el.classList.toggle('lock' + (p + 1), this.bpicks[p] === i && this.ready[p]);
+    }));
+    [0, 1].forEach(p => {
+      const box = $('bready' + (p + 1)), k = KITS[this.bpicks[p]];
+      box.querySelector('h3').textContent = BOSSES[this.bpicks[p]].name;
+      box.querySelector('.atk').textContent = k.atk; box.querySelector('.sp').textContent = k.sp;
+      box.querySelector('strong').textContent = this.ready[p] ? '준비 완료' : '고르는 중';
+      box.classList.toggle('yes', this.ready[p]);
+    });
+  }
+  bossKey(c) {
+    [0, 1].forEach(i => {
+      const k = this.keys(i);
+      if (!k || this.ready[0] && this.ready[1]) return;
+      if (k.confirm.includes(c)) {
+        this.ready[i] = !this.ready[i];
+        if (this.solo) this.ready[1] = true;
+        if (this.ready[i]) Sfx.ok();
+        if (this.ready[0] && this.ready[1]) this.timer = 1;
+      } else if (!this.ready[i]) {
+        const d = k.left.includes(c) ? 7 : k.right.includes(c) ? 1 : k.up.includes(c) || k.down.includes(c) ? 4 : 0;
+        if (!d) return;
+        this.bpicks[i] = (this.bpicks[i] + d) % 8; Sfx.tick();
+      }
+      this.updateBossPick();
+    });
+  }
 
   press(c) {
     if (c === 'KeyM') { Sfx.muted = !Sfx.muted; return; }
     if (c === 'Escape') {
       if (this.state === 'menu') this.menuBack();
-      else if (this.state === 'select' && !(this.ready[0] && this.ready[1])) this.openMenu(this.page);
+      else if ((this.state === 'select' || this.state === 'bpick') && !(this.ready[0] && this.ready[1])) this.openMenu(this.page);
       else if (this.paused || ['count', 'fight'].includes(this.state)) this.pause(!this.paused);
       return;
     }
@@ -158,6 +205,12 @@ class Game {
       } else if (d && items[d[2] - 1]) { Sfx.ok(); items[d[2] - 1].go(); }
       else if (['Space', 'Enter', 'NumpadEnter', 'KeyC', 'Numpad0', 'Digit0'].includes(c)) { Sfx.ok(); items[this.menu].go(); }
     } else if (this.state === 'select') this.selectKey(c);
+    else if (this.state === 'bpick') this.bossKey(c);
+    else if (this.brawl && this.state === 'fight') this.brawl.sides.forEach((s, i) => {
+      const k = s.cpu ? null : this.keys(i);
+      if (k && k.jump.includes(c)) s.jump = 0.13;
+      if (k && k.attack.includes(c)) s.atk = 0.2;
+    });
     else if (this.ramp) {
       if (this.state === 'fight') { if (SOLO_KEYS.jump.includes(c)) this.ramp.jump = 0.13; if (SOLO_KEYS.attack.includes(c)) this.ramp.atk = 0.2; }
       else if (this.state === 'end') { if (c === 'KeyR') this.startMatch(); if (c === 'KeyT') this.reselect(); }
@@ -224,7 +277,7 @@ class Game {
     this.state = s;
     this.stateT = 0;
     document.body.dataset.state = s;
-    if (s === 'title' || s === 'select' || s === 'menu') {
+    if (s === 'title' || s === 'select' || s === 'menu' || s === 'bpick') {
       this.hop = 0;
       this.ready = [false, false];
       this.clearShots(); this.endRaid();
@@ -232,6 +285,7 @@ class Game {
       const x = s === 'select' ? 3 : 7.6;
       this.fighters.forEach((f, i) => f.reset(i ? x : -x));
       this.updateSelect();
+      if (s === 'bpick') this.updateBossPick();
     }
   }
 
@@ -239,6 +293,7 @@ class Game {
   endRaid() {
     if (this.raid) { this.raid.dispose(); this.raid = null; }
     if (this.ramp) { this.ramp.dispose(); this.ramp = null; }
+    if (this.brawl) { this.brawl.dispose(); this.brawl = null; }
   }
 
   // 보스 되기 시작
@@ -293,7 +348,8 @@ class Game {
     STAGE.showThrone(this.kind === 'throne');
     if (this.kind === 'throne') Throne.start(this);
     if (this.kind === 'random') { RandomWeapons.start(this); $('againtext').textContent = '한 번 더'; }
-    [0, 1].forEach(i => { $('wname' + (i + 1)).textContent = this.fighters[i].weapon.name; });
+    if (this.kind === 'brawl') { this.endRaid(); this.brawl = new Brawl(this, this.bpicks); $('againtext').textContent = '같은 보스로 한 번 더'; }
+    [0, 1].forEach(i => { $('wname' + (i + 1)).textContent = this.brawl ? BOSSES[this.bpicks[i]].name : this.fighters[i].weapon.name; });
     this.setState('count');
     if (this.kind === 'throne') this.banner('왕좌를 뺏어라!');
     else this.banner(this.wins[0] && this.wins[1] ? '마지막 라운드' : `라운드 ${this.round}`);
@@ -578,6 +634,7 @@ class Game {
 
   step(dt) {
     if (this.ramp) return this.ramp.step(dt);
+    if (this.brawl) return this.brawl.step(dt);
     const [a, b] = this.fighters, hits = [], control = this.state === 'fight';
     if (control) this.fighters.forEach((f, i) => {
       const keys = this.keys(i);
@@ -651,7 +708,10 @@ class Game {
       this.pick[1] = (this.pick[1] + 1 + Math.floor(Math.random() * (WEAPONS.length - 1))) % WEAPONS.length;
       this.updateSelect();
     }
-    if (this.state === 'select' && this.ready[0] && this.ready[1]) {
+    if (this.state === 'bpick' && this.solo && !this.ready[1] && (this.hop -= dt) <= 0) {
+      this.hop = 0.3; this.bpicks[1] = (this.bpicks[1] + 1 + Math.floor(Math.random() * 7)) % 8; this.updateBossPick();
+    }
+    if ((this.state === 'select' || this.state === 'bpick') && this.ready[0] && this.ready[1]) {
       this.timer -= dt;
       if (this.timer <= 0) this.startMatch();
     } else if (this.ramp) {
@@ -700,11 +760,12 @@ class Game {
   moveCamera(dt) {
     const [a, b] = this.fighters, asp = Math.max(0.8, this.camera.aspect), half = Math.tan(this.camera.fov * Math.PI / 360);
     let x, y, dist;
-    if (this.state === 'title' || this.state === 'menu') { x = Math.sin(this.time * 0.15) * 4; y = 3.2; dist = 24; }
+    if (this.state === 'title' || this.state === 'menu' || this.state === 'bpick') { x = Math.sin(this.time * 0.15) * 4; y = 3.2; dist = 24; }
     else if (this.ramp) { x = this.ramp.boss.x * 0.12; y = 4; dist = Math.max(23, 13.4 / (half * asp)); }
     else if (this.raid) { x = (a.x + b.x) * 0.08; y = 4; dist = Math.max(23, 13.4 / (half * asp)); }   // 레이드는 전장이 항상 다 보이게
     else if (this.state === 'select') { x = 0; y = 3.5; dist = 9.6 / (half * asp); }
-    else if (this.state === 'end' && this.winner >= 0) { const f = this.fighters[this.winner]; x = f.x; y = f.y + 2.3; dist = 11.5; }
+    else if (this.state === 'end' && this.winner >= 0) { const f = this.fighters[this.winner]; x = f.x; y = f.y + 2.3; dist = this.brawl ? 15 : 11.5; }
+    else if (this.brawl) { x = (a.x + b.x) * 0.12; y = 3.8; dist = Math.max(22, 13 / (half * asp)); }
     else {
       const cy = f => Math.max(-5, Math.min(10, f.y)), ya = cy(a), yb = cy(b);
       x = (a.x + b.x) / 2 * 0.85; y = (ya + yb) / 2 + 1.7;
@@ -720,13 +781,19 @@ class Game {
   }
 
   hud(dt) {
+    const full = this.brawl ? BRAWL.hp : PHYS.hp;
     if (this.kind === 'throne') {
       [0, 1].forEach(i => {
         $('crownbar' + (i + 1)).style.transform = `scaleX(${this.crown[i] / THRONE.goal})`;
         $('crownsec' + (i + 1)).textContent = `왕좌 ${Math.floor(this.crown[i])} / ${THRONE.goal}초`;
       });
       STAGE.glowThrone(this.holder < 0 ? null : this.fighters[this.holder].color, this.time);
-    } else if (this.kind === 'random') {
+    } else if (this.brawl) this.brawl.sides.forEach((s, i) => {
+      const n = i + 1, txt = s.cd > 0 ? `필살기 ${Math.ceil(s.cd)}초` : `필살기 준비! ${s.cpu ? '' : i ? '↓' : 'S'}`;
+      $('crownbar' + n).style.transform = `scaleX(${1 - s.cd / s.kit.cool})`;
+      if ($('crownsec' + n).textContent !== txt) $('crownsec' + n).textContent = txt;
+    });
+    else if (this.kind === 'random') {
       const s = String(Math.max(1, Math.ceil(this.swapT)));
       if ($('swapnum').textContent !== s) $('swapnum').textContent = s;
       $('swap').classList.toggle('soon', this.swapT <= 3);
@@ -734,10 +801,10 @@ class Game {
     this.fighters.forEach((f, i) => {
       const n = i + 1, el = $('hp' + n);
       if (this.lag[i] > f.hp) { if (f.flash <= 0 && f.stun <= 0) this.lag[i] = Math.max(f.hp, this.lag[i] - 45 * dt); } else this.lag[i] = f.hp;
-      el.style.transform = `scaleX(${f.hp / PHYS.hp})`;
-      $('lag' + n).style.transform = `scaleX(${this.lag[i] / PHYS.hp})`;
+      el.style.transform = `scaleX(${f.hp / full})`;
+      $('lag' + n).style.transform = `scaleX(${this.lag[i] / full})`;
       $('hpn' + n).textContent = Math.ceil(f.hp);
-      $('bar' + n).classList.toggle('low', f.hp <= 25);
+      $('bar' + n).classList.toggle('low', f.hp <= full / 4);
       [...$('pips' + n).children].forEach((p, j) => p.classList.toggle('won', j < this.wins[i]));
       $('st' + n).textContent = [f.burn > 0 && '화상', f.shock > 0 && '기절', f.slow > 0 && '둔화', f.confuse > 0 && '혼란', f.poison > 0 && `독 x${f.poisonN}`, f.bleed > 0 && '출혈', f.vuln > 0 && '약화', f.float > 0 && '둥둥', f.bound > 0 && '묶임', f.haste > 0 && '가속', f.small > 0 && '작아짐', f.slip > 0 && '미끌', f.ice > 0 && '빙결', f.power > 0 && '강화'].filter(Boolean).join(' ');
       const v = new THREE.Vector3(f.x, f.y + (this.raid && f.dead ? 1.3 : 2.55), 0).project(this.camera), tag = $('tag' + n);
@@ -764,7 +831,7 @@ class Game {
     else {
       this.acc += dt;
       while (this.acc >= 1 / 120) { this.acc -= 1 / 120; this.step(1 / 120); if (this.freeze > 0) { this.acc = 0; break; } }
-      if (this.ramp) this.ramp.tick(dt); else this.fighters.forEach(f => f.animate(dt, this.time));
+      if (this.ramp) this.ramp.tick(dt); else if (this.brawl) this.brawl.tick(dt); else this.fighters.forEach(f => f.animate(dt, this.time));
       if (this.raid) this.raid.tick(dt);
     }
     this.fx.update(dt);
