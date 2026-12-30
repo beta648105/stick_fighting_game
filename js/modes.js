@@ -5,6 +5,7 @@
 const MODES = {
   raid:   { name: '보스 레이드', rule: '둘이 힘을 합쳐 보스 8마리를 차례로 잡기', solo: '컴퓨터와 협동', duo: '친구와 협동' },
   throne: { name: '왕좌 뺏기', rule: '꼭대기 왕좌를 혼자 차지한 시간이 먼저 30초가 되면 승리! 쓰러져도 2초 뒤에 부활', solo: '컴퓨터와 대결', duo: '친구와 대결' },
+  rampage: { name: '보스 되기' },
   random: { name: '랜덤 무기전', rule: '7초마다 둘 다 무기가 랜덤으로 바뀜. 3판 2선승', solo: '컴퓨터와 대결', duo: '친구와 대결' },
 };
 const THRONE = { goal: 30, half: 2.9, y: 6.4, height: 3.2, respawn: 2 };   // 이기는 데 필요한 초, 왕좌 구역 크기, 부활 시간
@@ -23,6 +24,10 @@ function menuPage(game, page) {
   if (page === 'other') return {
     title: '그 외', back: 'main',
     items: Object.keys(MODES).map(k => ({ name: MODES[k].name, go: () => game.openMenu(k) })),
+  };
+  if (page === 'rampage') return {
+    title: '보스 되기', rule: `보스가 되어 ${RAMPAGE.time}초 동안 쪼꼬미를 몇 마리나 잡을까? 황금 쪼꼬미는 ${RAMPAGE.goldScore}마리!`, back: 'other', cols: 4,
+    items: BOSSES.map((b, i) => ({ name: b.name, img: bossIcons(game)[i], sub: Records.get(i) ? `최고 ${Records.get(i)}마리` : '기록 없음', go: () => game.startGame('rampage', true, i) })),
   };
   const m = MODES[page];
   return {

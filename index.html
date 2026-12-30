@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>막대 난투</title>
-<link rel="stylesheet" href="style.css?v=2612300956">
+<link rel="stylesheet" href="style.css?v=2612301007">
 </head>
 <body data-state="title">
 <canvas id="view"></canvas>
@@ -32,6 +32,13 @@
   <div class="hp"><i class="lag" id="bosslag"></i><i class="fill" id="bosshp"></i></div>
 </div>
 <div id="inkcover"></div>
+
+<div id="ramp">
+  <div class="box"><small>잡은 수</small><b id="rampcount">0</b></div>
+  <div class="box" id="ramptimer"><small>남은 시간</small><b id="ramptime">60</b></div>
+  <div class="box"><small>최고 기록</small><b id="rampbest">-</b></div>
+</div>
+<div id="rampskill"><span id="rampname"></span><div class="hp"><i id="rampgauge"></i><em id="rampsp"></em></div></div>
 
 <div id="swap"><b id="swapnum"></b><small>무기 교체</small></div>
 
@@ -82,16 +89,17 @@
   </div>
 </section>
 
-<script src="lib/three.min.js?v=2612300956"></script>
-<script src="js/weapons.js?v=2612300956"></script>
-<script src="js/fx.js?v=2612300956"></script>
-<script src="js/stage.js?v=2612300956"></script>
-<script src="js/fighter.js?v=2612300956"></script>
-<script src="js/ai.js?v=2612300956"></script>
-<script src="js/raid.js?v=2612300956"></script>
-<script src="js/bosses.js?v=2612300956"></script>
-<script src="js/modes.js?v=2612300956"></script>
-<script src="js/main.js?v=2612300956"></script>
+<script src="lib/three.min.js?v=2612301007"></script>
+<script src="js/weapons.js?v=2612301007"></script>
+<script src="js/fx.js?v=2612301007"></script>
+<script src="js/stage.js?v=2612301007"></script>
+<script src="js/fighter.js?v=2612301007"></script>
+<script src="js/ai.js?v=2612301007"></script>
+<script src="js/raid.js?v=2612301007"></script>
+<script src="js/bosses.js?v=2612301007"></script>
+<script src="js/rampage.js?v=2612301007"></script>
+<script src="js/modes.js?v=2612301007"></script>
+<script src="js/main.js?v=2612301007"></script>
 <script>
 // 새 버전과 예전 버전 파일이 섞여서 게임이 안 켜졌으면 한 번만 새로 받기
 (function () {
