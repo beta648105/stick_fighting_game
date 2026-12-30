@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>막대 난투</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="title">
+<canvas id="view"></canvas>
+<div id="numbers"></div>
+
+<div id="tags"><span id="tag1" class="tag p1">1P</span><span id="tag2" class="tag p2 name2">2P</span></div>
+
+<header id="hud">
+  <div class="side s1" id="bar1">
+    <div class="line"><b class="p1">1P</b><span id="wname1"></span><em id="st1"></em><strong id="hpn1">100</strong></div>
+    <div class="hp"><i class="lag" id="lag1"></i><i class="fill" id="hp1"></i></div>
+    <div class="pips" id="pips1"><i></i><i></i></div>
+  </div>
+  <div class="side s2" id="bar2">
+    <div class="line"><b class="p2 name2">2P</b><span id="wname2"></span><em id="st2"></em><strong id="hpn2">100</strong></div>
+    <div class="hp"><i class="lag" id="lag2"></i><i class="fill" id="hp2"></i></div>
+    <div class="pips" id="pips2"><i></i><i></i></div>
+  </div>
+</header>
+
+<div id="boss">
+  <div class="line"><b id="stagename"></b><span id="bossname"></span><em id="bossst"></em></div>
+  <div class="hp"><i class="lag" id="bosslag"></i><i class="fill" id="bosshp"></i></div>
+</div>
+<div id="inkcover"></div>
+
+<div id="banner"></div>
+<div id="tip"></div>
+
+<section id="title">
+  <h1>막대 난투</h1>
+  <div class="modes">
+    <button id="mode1"><kbd>1</kbd><span>1인용</span><small>컴퓨터와 대결</small></button>
+    <button id="mode2"><kbd>2</kbd><span>2인용</span><small>친구와 대결</small></button>
+    <button id="mode3"><kbd>3</kbd><span>보스 레이드</span><small>친구와 협동</small></button>
+    <button id="mode4"><kbd>4</kbd><span>혼자 레이드</span><small>컴퓨터와 협동</small></button>
+  </div>
+  <div class="controls">
+    <div><b class="p1">1P</b> <kbd>A</kbd><kbd>D</kbd> 이동 <kbd>Space</kbd> 점프 <kbd>S</kbd> 내려가기 <kbd>C</kbd> 공격</div>
+    <div><b class="p2">2P</b> <kbd>4</kbd><kbd>6</kbd> 이동 <kbd>8</kbd> 점프 <kbd>5</kbd> 내려가기 <kbd>Enter</kbd> 공격 <small>(숫자판)</small></div>
+  </div>
+</section>
+
+<section id="select">
+  <h2>무기를 골라라</h2>
+  <div class="back"><kbd>Esc</kbd> 처음 화면</div>
+  <div class="group"><h4>근거리 <small>붙어야 하지만 강함</small></h4><div class="row" id="melee"></div></div>
+  <div class="group"><h4>중거리 <small>거리 조절이 핵심</small></h4><div class="row" id="mid"></div></div>
+  <div class="group"><h4>원거리 <small>약하지만 멀리서 공격</small></h4><div class="row" id="ranged"></div></div>
+  <div class="ready" id="ready1"><div class="who"><b class="p1">1P</b><strong></strong></div><h3></h3><p></p><dl><dt>데미지</dt><dd class="dmg"></dd><dt>속도</dt><dd class="spd"></dd></dl><span><kbd>WASD</kbd> 고르기 <kbd>C</kbd> 결정</span></div>
+  <div class="ready" id="ready2"><div class="who"><b class="p2 name2">2P</b><strong></strong></div><h3></h3><p></p><dl><dt>데미지</dt><dd class="dmg"></dd><dt>속도</dt><dd class="spd"></dd></dl><span><kbd>8456</kbd> 고르기 <kbd>숫자판 Enter</kbd> 결정</span></div>
+</section>
+
+<section id="end">
+  <h1 id="winner"></h1>
+  <p id="score"></p>
+  <div class="buttons">
+    <button id="again"><span id="againtext">같은 무기로 한 번 더</span> <kbd>R</kbd></button>
+    <button id="change">무기 다시 고르기 <kbd>Enter</kbd></button>
+  </div>
+</section>
+
+<section id="pause" hidden>
+  <h1>일시정지</h1>
+  <div class="buttons">
+    <button id="resume">계속하기 <kbd>Esc</kbd></button>
+    <button id="quit">무기 다시 고르기</button>
+    <button id="home">처음 화면</button>
+  </div>
+</section>
+
+<script src="lib/three.min.js"></script>
+<script src="js/weapons.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/fighter.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/raid.js"></script>
+<script src="js/bosses.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
