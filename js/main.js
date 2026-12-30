@@ -593,7 +593,7 @@ class Game {
     s.c = s.c || s.w.shot;
     s.kind = s.kind || s.w.id;
     if (s.c.mine) {   // 지뢰는 최대 개수까지만
-      const mine = this.shots.filter(o => o.c.mine && o.from === s.from);
+      const mine = this.shots.filter(o => o.c.mine && o.from === s.from && o.boom === undefined && !o.stuck);
       if (mine.length >= s.c.mine) mine[0].t = Infinity;
     }
     if (s.kind === 'wave') {
@@ -723,7 +723,33 @@ class Game {
       this.removeShot(s);
       return false;
     }
+    if (s.stuck) {   // 상대 몸에 붙음: 따라다니다가 폭발. 끝날수록 빨리 깜빡이고 삑삑거림
+      const to = s.stuck, last = s.fuse;
+      s.fuse -= dt;
+      s.x = to.x + s.ox; s.y = to.y + Math.min(s.oy, to.ht * 0.8) - (to.sink || 0);
+      s.mesh.position.set(s.x, s.y, 0.4);
+      const gap = s.fuse < 1 ? 0.125 : 0.5;
+      if (Math.floor(last / gap) !== Math.floor(s.fuse / gap)) { s.lamp.scale.setScalar(2.2); Sfx.tick(); }
+      else s.lamp.scale.setScalar(Math.max(0.8, s.lamp.scale.x - dt * 9));
+      if (s.fuse > 0 && !to.dead) return true;
+      this.fx.explosion(s.x, s.y, c.splash);
+      if (this.hittable(to)) hits.push({ from: s.from, to, w: s.w, dir: Math.sign(to.x - s.from.x) || 1, x: to.x, y: s.y, guardX: to.x - to.facing });   // 몸에 붙은 건 방패로 못 막음
+      this.removeShot(s);
+      return false;
+    }
     if (!s.landed) {
+      if (this.hittable(foe) && Math.abs(s.x - foe.x) < c.radius + foe.hw && s.y > foe.y - c.radius && s.y < foe.y + foe.ht + c.radius) {
+        if (foe.guards(s.x)) {   // 방패가 되돌려보냄
+          s.from = foe; s.vx = -s.vx; s.vy = 4; s.lamp.material.color.setHex(foe.index ? 0x8b3dff : 0xffcf1f);
+          this.fx.ring(s.x, s.y, 0x9ff0e6, 1.3, 0.25); Sfx.clang();
+          return true;
+        }
+        s.stuck = foe; s.fuse = c.stick;
+        s.ox = Math.max(-foe.hw, Math.min(foe.hw, s.x - foe.x)); s.oy = Math.max(foe.ht * 0.25, s.y - foe.y);
+        s.mesh.rotation.z = s.ox < 0 ? Math.PI / 2 : -Math.PI / 2;
+        this.fx.ring(s.x, s.y, s.w.color, 1.1, 0.25); Sfx.tone('square', 260, 180, 0.08, 0.3);
+        return true;
+      }
       const prev = s.y - 0.1;
       s.vy -= c.gravity * dt;
       s.x += s.vx * dt; s.y += s.vy * dt;
