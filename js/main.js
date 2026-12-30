@@ -7,10 +7,16 @@ const KEYS = [
   { left: ['Numpad4', 'ArrowLeft'], right: ['Numpad6', 'ArrowRight'], up: ['Numpad8', 'ArrowUp'], down: ['Numpad5', 'ArrowDown'], jump: ['Numpad8', 'ArrowUp'], attack: ['Enter', 'NumpadEnter', 'Numpad0', 'Digit0'], confirm: ['Enter', 'NumpadEnter', 'Numpad0', 'Digit0'] },
 ];
 
+// 무기 칸의 랜덤. 무엇이 나올지는 경기가 시작될 때 정해짐
+const RANDOM_WEAPON = WEAPONS.length;
+const weaponName = i => i === RANDOM_WEAPON ? '랜덤' : WEAPONS[i].name;
+const anyWeapon = () => WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
+
 // 무기 선택 칸: 종류별로 13개씩 한 줄
 const COLS = 13;
 const PICK_ROWS = ['melee', 'mid', 'ranged'].flatMap(type => {
   const ids = WEAPONS.map((w, i) => i).filter(i => WEAPONS[i].type === type), rows = [];
+  if (type === 'mid') ids.push(RANDOM_WEAPON);   // 중거리 줄 끝의 빈자리
   while (ids.length) rows.push(ids.splice(0, COLS));
   return rows;
 });
@@ -77,6 +83,10 @@ class Game {
       $(w.type).appendChild(el);
       return el;
     });
+    const el = document.createElement('div');
+    el.className = 'card any';
+    el.innerHTML = '<div class="own"><b class="p1">1P</b><b class="p2">2P</b></div><i>?</i><h3>랜덤</h3>';
+    $('mid').appendChild(el); this.cards.push(el);
   }
 
   bind() {
@@ -328,8 +338,9 @@ class Game {
       el.classList.toggle('lock' + (p + 1), on && this.ready[p]);
     }));
     [0, 1].forEach(p => {
-      const w = WEAPONS[this.pick[p]], box = $('ready' + (p + 1));
-      this.fighters[p].setWeapon(w);
+      const any = this.pick[p] === RANDOM_WEAPON, box = $('ready' + (p + 1));
+      const w = any ? { name: '랜덤', desc: '무엇이 나올지는 경기가 시작되면 공개!', dmg: '?', speedLabel: '?' } : WEAPONS[this.pick[p]];
+      this.fighters[p].setWeapon(any ? anyWeapon() : w);
       box.querySelector('h3').textContent = w.name;
       box.querySelector('p').textContent = w.desc;
       box.querySelector('.dmg').textContent = w.dmgLabel || w.dmg;
@@ -358,7 +369,9 @@ class Game {
     }
   }
 
-  startMatch() { if (this.inCup && this.state === 'end') return this.cup.draw(); this.map = this.inCup ? this.cup.cur.map : usesMaps(this.kind) ? resolveMap(this.mapPick) : 0; this.wins = [0, 0]; this.round = 1; this.startRound(); }
+  startMatch() { if (this.inCup && this.state === 'end') return this.cup.draw(); this.map = this.inCup ? this.cup.cur.map : usesMaps(this.kind) ? resolveMap(this.mapPick) : 0;
+    this.fighters.forEach((f, i) => f.setWeapon(this.pick[i] === RANDOM_WEAPON ? anyWeapon() : WEAPONS[this.pick[i]]));
+    this.wins = [0, 0]; this.round = 1; this.startRound(); }
   endRaid() {
     if (this.raid) { this.raid.dispose(); this.raid = null; }
     if (this.ramp) { this.ramp.dispose(); this.ramp = null; }
@@ -775,6 +788,10 @@ class Game {
     const before = this.stateT;
     this.stateT += dt;
     if (this.inCup) this.cup.progress(dt);
+    if (this.state === 'select' && (this.spin = (this.spin || 0) - dt) <= 0) {   // 랜덤이면 손에 든 무기가 계속 바뀜
+      this.spin = 0.15;
+      this.fighters.forEach((f, i) => { if (this.pick[i] === RANDOM_WEAPON && !f.attack) f.setWeapon(anyWeapon()); });
+    }
     const at = t => before < t && this.stateT >= t;
     if (this.state === 'select' && this.solo && !this.ready[1] && (this.hop -= dt) <= 0) {
       // 컴퓨터가 무기를 고르는 중인 연출. 1P가 결정하는 순간 멈춤

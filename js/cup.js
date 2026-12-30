@@ -85,7 +85,7 @@ class Cup {
     $('cuplist').replaceChildren(...this.list.map(q => {
       const row = el('div', q === p ? 'now' : ''), dot = el('i');
       dot.style.background = cssColor(q.color);
-      row.append(dot, el('b', '', this.name(q)), el('span', '', q === p ? '고르는 중' : q.done ? WEAPONS[q.w].name : ''));
+      row.append(dot, el('b', '', this.name(q)), el('span', '', q === p ? '고르는 중' : q.done ? weaponName(q.w) : ''));
       return row;
     }));
   }
@@ -154,7 +154,7 @@ class Cup {
       const box = $('cupside' + (j + 1));
       box.style.background = cssColor(p.color); box.style.color = inkOn(p.color);
       box.querySelector('b').textContent = this.name(p);
-      box.querySelector('span').textContent = WEAPONS[p.w].name;
+      box.querySelector('span').textContent = weaponName(p.w);
       box.querySelector('small').textContent = p.cpu ? '컴퓨터' : a.cpu || b.cpu ? '아무 쪽 키나 사용' : j ? '방향키, Enter' : 'A D Space, C';
     });
     $('cupgo').hidden = auto; $('cupauto').hidden = !auto;
@@ -181,7 +181,7 @@ class Cup {
     Sfx.ok();
     document.body.classList.toggle('single', this.need === 1);
     this.setSides(...s);
-    s.forEach((p, i) => { g.pick[i] = p.w; g.fighters[i].setWeapon(WEAPONS[p.w]); });
+    s.forEach((p, i) => { g.pick[i] = p.w; });
     g.startMatch();
   }
   get final() { return this.cur.r === this.rounds.length - 1; }

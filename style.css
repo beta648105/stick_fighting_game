@@ -324,3 +324,5 @@ body[data-state=mappick] #mappick { display: flex; flex-direction: column; align
 #mapcards .sel { background: #ffcf1f; transform: translateY(-6px); box-shadow: 0 0 0 4px #ffcf1f, 0 8px 0 4px var(--ink); }
 :is([data-kind=duel], [data-kind=random], [data-kind=cup])[data-state=count] #tip:not(:empty) { display: block; white-space: pre-line; }
 .cupmid { gap: 5px; }
+.card.any { background: #ffe58a; }
+.card.any i { display: grid; place-items: center; font-style: normal; height: clamp(32px, 6vh, 74px); font: 400 clamp(28px, 5vh, 50px)/1 var(--big); }
