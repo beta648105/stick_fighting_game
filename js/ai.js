@@ -5,6 +5,7 @@ const AI = {
   attack: 0.75,    // 사거리 안일 때 판단마다 공격할 확률
   shoot: 0.6,      // 원거리 무기로 쏠 확률
   dodge: 0.4,      // 날아오는 공격을 피할 확률
+  map: 0.75,       // 맵 기믹(고드름, 용암, 장애물)을 피할 확률
   raidDodge: 0.8,  // 레이드에서 동료 컴퓨터가 보스 공격을 피할 확률
 };
 
@@ -91,6 +92,8 @@ class Bot {
     }
 
     if (game.raid && this.raidThink(me, foe, game)) return;
+
+    if (STAGE.map.advise && STAGE.map.advise(me, STAGE.m, this)) return;
 
     // 날아오는 공격 피하기 (한 발에 한 번만 판단)
     for (const s of game.shots) {

@@ -99,7 +99,8 @@ class Cup {
       this.t = 0.8;
     } else g.moveCursor(0, SOLO_KEYS, c);
   }
-  back() {   // Esc: 앞사람으로, 첫 사람이면 인원 정하기로
+  back() {   // Esc: 앞사람으로, 첫 사람이면 인원 정하기로. 맵 고르기에서는 마지막 사람으로
+    if (this.game.state === 'mappick') { this.turn = this.order.length - 1; this.order[this.turn].done = false; return this.askPick(); }
     if (this.game.state === 'select' && this.turn > 0) { this.turn--; this.order[this.turn].done = false; this.askPick(); } else this.open();
   }
 
@@ -124,7 +125,7 @@ class Cup {
     const g = this.game;
     this.setSides(null, null);
     g.setState('bracket'); g.banner('');
-    this.t = 0; this.cur = this.next();
+    this.t = 0; this.cur = this.next(); this.cur.map = resolveMap(g.mapPick);
     this.drawBracket();
   }
   drawBracket() {
@@ -148,7 +149,7 @@ class Cup {
       col.append(el('h4', '', this.roundName(k)), body);
       return col;
     }));
-    $('cupnow').textContent = `${this.roundName(r)} 경기`;
+    $('cupnow').textContent = `${this.roundName(r)} 경기`; $('cupmap').textContent = MAPS[this.cur.map].name;
     [a, b].forEach((p, j) => {
       const box = $('cupside' + (j + 1));
       box.style.background = cssColor(p.color); box.style.color = inkOn(p.color);
@@ -201,7 +202,7 @@ class Cup {
   progress(dt) {
     const g = this.game;
     if (g.state === 'select' && g.ready[0]) {
-      if ((this.t -= dt) <= 0) { if (++this.turn < this.order.length) this.askPick(); else this.draw(); }
+      if ((this.t -= dt) <= 0) { if (++this.turn < this.order.length) this.askPick(); else g.setState('mappick'); }
     } else if (g.state === 'bracket') {
       this.t += dt;
       const { r, i, m } = this.cur;

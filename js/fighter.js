@@ -1,5 +1,5 @@
 // ── 스틱맨 파이터: 모델, 물리, 공격, 상태이상 ──
-const PHYS = { gravity: 42, run: 8.6, accel: 75, airAccel: 42, jump: 17.6, airJump: 15.6, maxFall: 23, fastFall: 31, hp: 100, height: 2.1 };
+const PHYS = { gravity: 42, run: 8.6, accel: 75, airAccel: 42, jump: 17.6, airJump: 15.6, maxFall: 23, fastFall: 31, hp: 100, height: 2.1, fallDmg: [5, 10] };   // fallDmg 떨어졌을 때 데미지 (랜덤)
 
 // 관절 각도: 팔다리 음수 = 앞으로, 팔꿈치 음수 = 굽힘, 무릎 양수 = 굽힘
 const IDLE = { hip: 0, lean: 0.06, head: 0, sR: -0.5, eR: -1.0, sL: -0.25, eL: -0.9, lR: -0.18, kR: 0.25, lL: 0.2, kL: 0.2, wrist: 1.9 };
@@ -151,7 +151,7 @@ class Fighter {
     if (dir && !this.attack) this.facing = dir;
     if (this.stun <= 0 || this.dead) {
       const target = dir * PHYS.run * rate * (this.attack && this.grounded ? (this.weapon.multi ? 0.85 : 0.45) : 1);
-      const a = (this.grounded ? PHYS.accel : PHYS.airAccel) * (this.dead ? 0.25 : 1) * (this.slip > 0 && this.grounded ? 0.13 : 1) * dt;
+      const a = (this.grounded ? PHYS.accel : PHYS.airAccel) * (this.dead ? 0.25 : 1) * (this.grounded ? (this.slip > 0 ? 0.13 : STAGE.ice || 1) : 1) * dt;
       this.vx += Math.max(-a, Math.min(a, target - this.vx));
     }
     if (act && this.jumpBuf > 0 && this.bound <= 0) {
@@ -168,22 +168,23 @@ class Fighter {
     // 물리
     const prevY = this.y, wasGrounded = this.grounded;
     const floating = this.float > 0, glide = this.weapon.glide && !this.input.down && !this.dead && this.stun <= 0;
-    this.vy = Math.max(this.vy - PHYS.gravity * (floating ? 0.22 : 1) * dt, floating ? -3 : act && this.input.down && !this.grounded ? -PHYS.fastFall : glide ? -this.weapon.glide : -PHYS.maxFall);
+    this.vy = Math.max(this.vy - PHYS.gravity * STAGE.gravity * (floating ? 0.22 : 1) * dt, floating ? -3 : act && this.input.down && !this.grounded ? -PHYS.fastFall : glide ? -this.weapon.glide : -PHYS.maxFall);
     this.x = Math.max(-20, Math.min(20, this.x + this.vx * dt));
     this.y += this.vy * dt;
     this.grounded = false;
     if (this.vy <= 0) for (const p of STAGE.platforms) {
       if (Math.abs(this.x - p.x) > p.w / 2 + 0.3 || prevY < p.y - 0.001 || this.y > p.y || (p.thin && this.drop > 0)) continue;
       if (!wasGrounded && this.vy < -8) { game.fx.dust(this.x, p.y, 8); this.squash = 0.12; }
-      this.y = p.y; this.vy = 0; this.grounded = true; this.thin = p.thin; this.airJumps = 1; this.coyote = 0.08;
+      this.y = p.y; this.vy = 0; this.grounded = true; this.on = p; this.thin = p.thin; this.airJumps = 1; this.coyote = 0.08;
       break;
     }
-    if (this.y < -0.01 && Math.abs(this.x) < STAGE.half + 0.3) {   // 바닥 옆면 벽
-      this.x = Math.sign(this.x || 1) * (STAGE.half + 0.3); this.vx = 0;
+    for (const p of STAGE.platforms) if (!p.thin && this.y < p.y - 0.01 && Math.abs(this.x - p.x) < p.w / 2 + 0.3) {   // 바닥 옆면 벽
+      this.x = p.x + (Math.sign(this.x - p.x) || 1) * (p.w / 2 + 0.3); this.vx = 0;
     }
-    if (this.y < STAGE.fallY && (!this.dead || game.raid)) {   // 추락: 데미지 없이 떨어진 쪽 위에서 다시 떨어짐
-      const edge = STAGE.half - 1;
-      this.x = Math.max(-edge, Math.min(edge, this.x));
+    if (this.y < STAGE.fallY && (!this.dead || game.raid)) {   // 추락: 체력이 조금 깎이고, 떨어진 쪽 위에서 다시 떨어짐
+      this.x = STAGE.safeX(this.x);
+      this.y = 8;   // 숫자가 화면 안에 보이게
+      if (!this.dead) game.damage(this, Math.round(rand(...PHYS.fallDmg)), 'big');
       this.y = STAGE.respawnY; this.vx = 0; this.vy = -4; this.airJumps = 1; this.invuln = 1; this.attack = null; this.stun = 0;
       game.fx.ring(this.x, this.y - 1, this.color, 2, 0.5);
     }

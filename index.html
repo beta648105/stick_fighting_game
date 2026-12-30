@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>막대 난투</title>
-<link rel="stylesheet" href="style.css?v=2612301237">
+<link rel="stylesheet" href="style.css?v=2612301245">
 </head>
 <body data-state="title">
 <canvas id="view"></canvas>
@@ -72,6 +72,13 @@
   <div id="cuplist"></div>
 </section>
 
+<section id="mappick">
+  <h2>맵을 골라라</h2>
+  <div class="back" id="mapback"><kbd>Esc</kbd> 뒤로</div>
+  <div id="mapinfo"><h3 id="mapname"></h3><p id="mapdesc"></p></div>
+  <div id="mapcards"></div>
+</section>
+
 <section id="cupsetup">
   <h2>토너먼트</h2>
   <div class="back" id="cupback"><kbd>Esc</kbd> 뒤로</div>
@@ -88,7 +95,7 @@
   <div id="bracketbox"></div>
   <div id="cupnext">
     <div class="cupside" id="cupside1"><b></b><span></span><small></small></div>
-    <div class="cupmid"><strong id="cupnow"></strong><button id="cupgo">시작 <kbd>Space</kbd></button><em id="cupauto">컴퓨터끼리 대결 중</em></div>
+    <div class="cupmid"><strong id="cupnow"></strong><em id="cupmap"></em><button id="cupgo">시작 <kbd>Space</kbd></button><em id="cupauto">컴퓨터끼리 대결 중</em></div>
     <div class="cupside" id="cupside2"><b></b><span></span><small></small></div>
   </div>
 </section>
@@ -119,19 +126,20 @@
   </div>
 </section>
 
-<script src="lib/three.min.js?v=2612301237"></script>
-<script src="js/weapons.js?v=2612301237"></script>
-<script src="js/fx.js?v=2612301237"></script>
-<script src="js/stage.js?v=2612301237"></script>
-<script src="js/fighter.js?v=2612301237"></script>
-<script src="js/ai.js?v=2612301237"></script>
-<script src="js/raid.js?v=2612301237"></script>
-<script src="js/bosses.js?v=2612301237"></script>
-<script src="js/rampage.js?v=2612301237"></script>
-<script src="js/brawl.js?v=2612301237"></script>
-<script src="js/cup.js?v=2612301237"></script>
-<script src="js/modes.js?v=2612301237"></script>
-<script src="js/main.js?v=2612301237"></script>
+<script src="lib/three.min.js?v=2612301245"></script>
+<script src="js/weapons.js?v=2612301245"></script>
+<script src="js/fx.js?v=2612301245"></script>
+<script src="js/stage.js?v=2612301245"></script>
+<script src="js/maps.js?v=2612301245"></script>
+<script src="js/fighter.js?v=2612301245"></script>
+<script src="js/ai.js?v=2612301245"></script>
+<script src="js/raid.js?v=2612301245"></script>
+<script src="js/bosses.js?v=2612301245"></script>
+<script src="js/rampage.js?v=2612301245"></script>
+<script src="js/brawl.js?v=2612301245"></script>
+<script src="js/cup.js?v=2612301245"></script>
+<script src="js/modes.js?v=2612301245"></script>
+<script src="js/main.js?v=2612301245"></script>
 <script>
 // 새 버전과 예전 버전 파일이 섞여서 게임이 안 켜졌으면 한 번만 새로 받기
 (function () {
