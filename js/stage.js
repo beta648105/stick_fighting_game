@@ -74,6 +74,25 @@ function buildStage(scene) {
     gem.position.set(p.x, p.y - 0.65, 0); scene.add(gem);
   }
 
+  // 왕좌 (왕좌 뺏기에서만 보임)
+  const seat = new THREE.Group(), gold = toon(0xffc93a), velvet = toon(0xc22a45);
+  const put = (geo, mat, x, y, z) => { const m = part(seat, geo, mat, x, y, z), o = new THREE.Mesh(geo, INK); o.scale.setScalar(1.07); m.add(o); return m; };
+  put(new THREE.BoxGeometry(1.9, 0.5, 0.9), gold, 0, 0.35, 0); part(seat, new THREE.BoxGeometry(1.5, 0.16, 0.8), velvet, 0, 0.66, 0.1);
+  put(new THREE.BoxGeometry(1.7, 2.2, 0.25), gold, 0, 1.5, -0.35); part(seat, new THREE.BoxGeometry(1.25, 1.6, 0.1), velvet, 0, 1.5, -0.2);
+  for (const x of [-0.9, 0.9]) { put(new THREE.BoxGeometry(0.28, 0.75, 0.9), gold, x, 0.95, 0.05); put(new THREE.SphereGeometry(0.2, 12, 8), gold, x * 0.95, 2.75, -0.35); }
+  put(new THREE.ConeGeometry(0.32, 0.6, 5), gold, 0, 2.9, -0.35); part(seat, new THREE.OctahedronGeometry(0.17, 0), glow(0xff3b5c), 0, 2.5, -0.15);
+  seat.position.set(0, 6.4, -1.0);
+  const light = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 3.4), glow(0xffffff, { transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }));
+  light.position.set(0, 8.1, -1.7);
+  const pad = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 2.6), glow(0xffffff, { transparent: true, opacity: 0.6, depthWrite: false }));
+  pad.rotation.x = -Math.PI / 2; pad.position.set(0, 6.415, 0);
+  const throne = new THREE.Group(); throne.add(seat, light, pad); throne.visible = false; scene.add(throne);
+  STAGE.showThrone = on => { throne.visible = on; };
+  STAGE.glowThrone = (color, time) => {
+    for (const m of [light, pad]) { if (color) m.material.color.copy(color); else m.material.color.set(0xffffff); }
+    light.material.opacity = color ? 0.4 + Math.sin(time * 6) * 0.1 : 0.1; pad.material.opacity = color ? 0.75 : 0.25;
+  };
+
   // 배경: 구름과 떠 있는 섬
   const clouds = [], white = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x88a7b0, emissiveIntensity: 0.5 });
   for (let i = 0; i < 14; i++) {

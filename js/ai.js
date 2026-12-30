@@ -25,10 +25,25 @@ class Bot {
   step(dt, me, foe, game) {
     this.retreat -= dt;
     this.t -= dt;
-    if (this.t <= 0) { this.t = AI.react * rand(0.7, 1.4); this.think(me, foe, game); }
+    if (this.t <= 0) { this.t = AI.react * rand(0.7, 1.4); this.think(me, foe, game); if (game.kind === 'throne') this.throneThink(me, foe); }
     me.input.left = this.dir < 0;
     me.input.right = this.dir > 0;
     me.input.down = false;
+  }
+
+  // ── 왕좌 뺏기: 왕좌로 올라가고, 올라가면 안 내려오기 ──
+  throneThink(me, foe) {
+    if (Math.abs(me.x) > STAGE.half) return;
+    me.drop = 0;
+    if (me.y > THRONE.y - 0.3) {
+      if (Math.abs(me.x) > 2 && this.dir === Math.sign(me.x)) this.dir = 0;
+      if (Math.abs(me.x) > 2.5) this.dir = -Math.sign(me.x);
+      return;
+    }
+    // 바로 옆에 상대가 있으면 가끔 싸우고, 아니면 올라가기
+    if (!foe.dead && Math.abs(foe.x - me.x) < 2.5 && Math.abs(foe.y - me.y) < 2 && Math.random() < 0.6) return;
+    if (me.y > 2.8) this.goTo(me, 0, THRONE.y);
+    else this.goTo(me, (Math.sign(me.x) || 1) * 5, 3.2);
   }
 
   // ── 레이드 동료: 위험 구역 피하기, 쓰러진 동료 살리기 ──

@@ -17,11 +17,13 @@
     <div class="line"><b class="p1">1P</b><span id="wname1"></span><em id="st1"></em><strong id="hpn1">100</strong></div>
     <div class="hp"><i class="lag" id="lag1"></i><i class="fill" id="hp1"></i></div>
     <div class="pips" id="pips1"><i></i><i></i></div>
+    <div class="crown"><i id="crownbar1"></i><span id="crownsec1"></span></div>
   </div>
   <div class="side s2" id="bar2">
     <div class="line"><b class="p2 name2">2P</b><span id="wname2"></span><em id="st2"></em><strong id="hpn2">100</strong></div>
     <div class="hp"><i class="lag" id="lag2"></i><i class="fill" id="hp2"></i></div>
     <div class="pips" id="pips2"><i></i><i></i></div>
+    <div class="crown"><i id="crownbar2"></i><span id="crownsec2"></span></div>
   </div>
 </header>
 
@@ -31,26 +33,30 @@
 </div>
 <div id="inkcover"></div>
 
+<div id="swap"><b id="swapnum"></b><small>무기 교체</small></div>
+
 <div id="banner"></div>
 <div id="tip"></div>
 
 <section id="title">
   <h1>막대 난투</h1>
-  <div class="modes">
-    <button id="mode1"><kbd>1</kbd><span>1인용</span><small>컴퓨터와 대결</small></button>
-    <button id="mode2"><kbd>2</kbd><span>2인용</span><small>친구와 대결</small></button>
-    <button id="mode3"><kbd>3</kbd><span>보스 레이드</span><small>친구와 협동</small></button>
-    <button id="mode4"><kbd>4</kbd><span>혼자 레이드</span><small>컴퓨터와 협동</small></button>
-  </div>
+  <button id="start">시작하기 <kbd>Enter</kbd></button>
   <div class="controls">
     <div><b class="p1">1P</b> <kbd>A</kbd><kbd>D</kbd> 이동 <kbd>Space</kbd> 점프 <kbd>S</kbd> 내려가기 <kbd>C</kbd> 공격</div>
     <div><b class="p2">2P</b> <kbd>←</kbd><kbd>→</kbd> 이동 <kbd>↑</kbd> 점프 <kbd>↓</kbd> 내려가기 <kbd>Enter</kbd> 공격 <small>(숫자판도 가능)</small></div>
   </div>
 </section>
 
+<section id="menu">
+  <div class="back" id="menuback"><kbd>Esc</kbd> 뒤로</div>
+  <h1 id="menutitle"></h1>
+  <p id="menurule" hidden></p>
+  <div class="modes" id="modes"></div>
+</section>
+
 <section id="select">
   <h2>무기를 골라라</h2>
-  <div class="back"><kbd>Esc</kbd> 처음 화면</div>
+  <div class="back" id="selectback"><kbd>Esc</kbd> 뒤로</div>
   <div class="group"><h4>근거리 <small>붙어야 하지만 강함</small></h4><div class="row" id="melee"></div></div>
   <div class="group"><h4>중거리 <small>거리 조절이 핵심</small></h4><div class="row" id="mid"></div></div>
   <div class="group"><h4>원거리 <small>약하지만 멀리서 공격</small></h4><div class="row" id="ranged"></div></div>
@@ -63,7 +69,7 @@
   <p id="score"></p>
   <div class="buttons">
     <button id="again"><span id="againtext">같은 무기로 한 번 더</span> <kbd>R</kbd></button>
-    <button id="change">무기 다시 고르기 <kbd>T</kbd></button>
+    <button id="change"><span id="changetext">무기 다시 고르기</span> <kbd>T</kbd></button>
   </div>
 </section>
 
@@ -84,6 +90,7 @@
 <script src="js/ai.js"></script>
 <script src="js/raid.js"></script>
 <script src="js/bosses.js"></script>
+<script src="js/modes.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
