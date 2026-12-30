@@ -466,22 +466,23 @@ class Game {
 
   damage(f, amount, cls = '') {
     if (this.state !== 'fight' || f.immune) return;
-    f.hp = Math.max(0, f.hp - amount);
+    f.hp = Math.max(0, Math.round((f.hp - amount) * 100) / 100);   // 벌처럼 1보다 작은 데미지도 있음
     this.fx.number(amount, f.x + (f.enemy ? rand(-f.hw, f.hw) * 0.7 : 0), f.y + f.ht + 0.4, cls, this.camera);
   }
   heal(f, amount) {
     const n = Math.min(amount, PHYS.hp - f.hp);
     if (n <= 0 || f.dead) return;
-    f.hp += n; this.fx.number('+' + Math.round(n), f.x, f.y + 2.5, 'heal', this.camera);
+    f.hp += n; this.fx.number('+' + Math.round(n * 10) / 10, f.x, f.y + 2.5, 'heal', this.camera);
   }
 
   applyHit(h) {
     const { from, to, w } = h;
     let dmg = h.dmg || w.dmg, kx = w.kx, ky = w.ky, upper = false;
     const air = !to.grounded;   // 맞기 직전에 공중이었는지
+    const whole = d => roundDmg(d, w);
     // 튕김 방패로 막음: 데미지만 조금 받고 효과는 없음
     if (to.guards(h.guardX !== undefined ? h.guardX : from.x)) {
-      this.damage(to, Math.max(1, Math.round(dmg * EFFECTS.guard.rate)));
+      this.damage(to, whole(dmg * EFFECTS.guard.rate));
       to.vx = h.dir * 4;
       this.fx.ring(h.x, h.y, 0x9ff0e6, 1.3, 0.25); this.fx.burst(h.x, h.y, 12, [0xffffff, 0x9ff0e6], 9, { size: 0.1 });
       this.freeze = Math.max(this.freeze, 0.05);
@@ -498,9 +499,9 @@ class Game {
       dmg = Math.round(dmg * EFFECTS.backstab.rate);
       this.fx.slash(h.x, h.y, h.dir, 0xffffff, 1.6, 1.5, -1.2, 0.22); this.fx.ring(h.x, h.y, 0xb02a48, 1.8);
     }
-    if (from.small > 0) dmg = Math.max(1, Math.round(dmg * EFFECTS.shrink.rate));
-    if (from.power > 0) dmg = Math.round(dmg * EFFECTS.power.rate);
-    if (to.vuln > 0) dmg = Math.round(dmg * EFFECTS.vuln.rate);
+    if (from.small > 0) dmg = whole(dmg * EFFECTS.shrink.rate);
+    if (from.power > 0) dmg = whole(dmg * EFFECTS.power.rate);
+    if (to.vuln > 0) dmg = whole(dmg * EFFECTS.vuln.rate);
     if (w.effect === 'rage') dmg = Math.round(dmg * (1 + EFFECTS.rage.bonus * (1 - from.hp / PHYS.hp)));
     if (w.effect === 'combo') {
       upper = from.combo === 2;
@@ -577,14 +578,14 @@ class Game {
     if (w.effect === 'shock' && to.shockImmune <= 0) { to.shock = EFFECTS.shock.time; to.shockImmune = EFFECTS.shock.immune * (to.enemy ? 3 : 1); to.attack = null; }
     if (w.effect === 'leech' && from.hp > 0) {
       const heal = Math.min(EFFECTS.leech.heal, PHYS.hp - from.hp);
-      if (heal > 0) { from.hp += heal; this.fx.number('+' + heal, from.x, from.y + 2.5, 'heal', this.camera); }
+      if (heal > 0) { from.hp += heal; this.fx.number('+' + Math.round(heal * 10) / 10, from.x, from.y + 2.5, 'heal', this.camera); }
     }
     this.fx.impact(w, h.x, h.y, from);
     if (this.hitSound !== this.time) Sfx.hit(upper ? 'upper' : w.id);   // 같은 순간 여러 발이면 소리는 한 번
     this.hitSound = this.time;
     if (upper) this.fx.ring(h.x, h.y, 0xffd76a, 2.4);
     if (this.raid) { this.fx.shake = Math.max(this.fx.shake, 0.08); return; }   // 둘이 계속 때리므로 멈칫 효과는 뺌
-    this.freeze = Math.max(this.freeze, w.id === 'hammer' || upper || homer || smash ? 0.11 : h.soft ? 0.025 : w.type !== 'ranged' ? 0.055 : 0.03);
+    this.freeze = Math.max(this.freeze, w.id === 'hammer' || upper || homer || smash ? 0.11 : w.swarm ? 0 : h.soft ? 0.025 : w.type !== 'ranged' ? 0.055 : 0.03);
     this.fx.shake = Math.max(this.fx.shake, w.id === 'hammer' || homer ? 0.5 : w.type !== 'ranged' && !h.soft ? 0.22 : 0.12);
   }
 
@@ -676,7 +677,7 @@ class Game {
       s.x += s.vx * dt; s.y += s.vy * dt;
       this.placeShot(s);
       const col = s.w.color;
-      this.fx.particle({ x: s.x, y: s.y + (s.w.id === 'bomb' ? 0.4 : 0), vx: rand(-1, 1), vy: rand(-1, 1), size: 0.1, life: 0.3, color: col });
+      if (!s.w.swarm || Math.random() < 0.1) this.fx.particle({ x: s.x, y: s.y + (s.w.id === 'bomb' ? 0.4 : 0), vx: rand(-1, 1), vy: rand(-1, 1), size: 0.1, life: 0.3, color: col });
 
       const hit = this.hittable(foe) && Math.abs(s.x - foe.x) < c.radius + foe.hw && s.y > foe.y - c.radius && s.y < foe.y + foe.ht + c.radius;
       if (hit && foe.guards(s.x)) {   // 방패가 되돌려보냄

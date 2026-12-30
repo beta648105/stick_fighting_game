@@ -62,7 +62,7 @@ class Enemy {
       this.game.fx.burst(h.x, h.y, 6, [0xffffff, 0xaebfcc], 7, { size: 0.09 });
       return 0;
     }
-    return Math.max(1, Math.round(dmg * (this.weak > 0 ? 1.5 : 1)));
+    return roundDmg(dmg * (this.weak > 0 ? 1.5 : 1), h.w);
   }
 
   *walkTo(x, speed, max = 2) {

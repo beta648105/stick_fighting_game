@@ -326,7 +326,10 @@ class Fighter {
       for (let i = 0; i < w.rain; i++) game.shoot({ from: this, w, x: foe.x + (i - (w.rain - 1) / 2) * 0.9 + rand(-0.3, 0.3), y: foe.y + 9 + i * 1.7, vx: 0, vy: s.up });
       game.fx.burst(x + f * 1.1, y + 1.9, 14, [0xffffff, w.color], 6, { size: 0.12, g: -4 });
     } else if (w.swarm) {
-      for (let i = 0; i < w.swarm; i++) game.shoot({ from: this, w, x: x + f * 0.9, y: y + 1.2 + i * 0.4, vx: f * w.shot.speed, vy: (i - (w.swarm - 1) / 2) * 4 });
+      for (let i = 0; i < w.swarm; i++) {   // 벌마다 빠르기와 도는 정도가 조금씩 달라서 떼로 흩어짐
+        const c = { ...w.shot, speed: w.shot.speed * rand(0.75, 1.2), turn: w.shot.turn * rand(0.7, 1.15) };
+        game.shoot({ from: this, w, c, x: x + f * rand(0.6, 1.3), y: y + rand(0.9, 2.2), vx: f * c.speed, vy: rand(-5, 9) });
+      }
       Sfx.tone('sawtooth', 210, 260, 0.35, 0.2);
     } else if (w.id === 'sword') {
       game.fx.slash(x, y + 1.1, f, 0xff8a1f, 2.5, 2.0, -0.7);

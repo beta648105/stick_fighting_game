@@ -373,7 +373,7 @@ const BOSSES = [
       if (!front) { b.game.fx.ring(h.x, h.y, 0xff3b30, 1.5, 0.2); return dmg * 1.25; }
       if (b.weak > 0) return dmg;
       b.game.fx.burst(h.x, h.y, 5, [0xffffff, 0x6fb7d8], 8, { size: 0.09 });
-      return Math.max(1, dmg * 0.25);
+      return Math.max(Math.min(1, dmg), dmg * 0.25);
     },
     *brain(b, raid) {
       const pick = chooser(), fx = raid.game.fx, tiers = [0, 3.2, 6.4]; let prey = 0;

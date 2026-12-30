@@ -309,11 +309,14 @@ const WEAPONS = [
   },
   {
     id: 'bees', name: '벌집', type: 'ranged', color: 0xffb700, anim: 'bomb', pref: 7,
-    desc: '벌 4마리가 끝까지 쫓아가서 쏨', speedLabel: '느림', dmgLabel: '1 x 4',
-    dmg: 1, cool: 1.0, windup: 0.14, active: 0.05, kx: 3, ky: 2, stun: 0.1,
-    effect: 'sting', swarm: 4, shot: { speed: 8.5, up: 4, gravity: 0, life: 2.6, radius: 0.3, turn: 6, shape: 'bee' },
+    desc: '벌 20마리가 떼로 쫓아가서 따끔따끔', speedLabel: '느림', dmgLabel: '0.1 x 20',
+    dmg: 0.1, cool: 1.0, windup: 0.14, active: 0.05, kx: 3, ky: 2, stun: 0.1,
+    effect: 'sting', swarm: 20, shot: { speed: 8.5, up: 4, gravity: 0, life: 2.6, radius: 0.3, turn: 6, shape: 'bee' },
   },
 ];
+
+// 데미지는 정수로 (최소 1). 원래 1보다 작은 무기는 소수 그대로
+const roundDmg = (d, w) => w && w.dmg < 1 ? Math.round(d * 100) / 100 : Math.max(1, Math.round(d));
 
 const EFFECTS = {
   shrink: { time: 3, rate: 0.75 },          // 작아진 동안 주는 데미지 비율
