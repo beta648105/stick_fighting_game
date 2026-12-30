@@ -377,6 +377,8 @@ function buildWeapon(id) {
   const wood = toon(0x7a4a2b), steel = toon(0xdfe8ee), dark = toon(0x33414d);
   const box = (x, y, z) => new THREE.BoxGeometry(x, y, z);
   const cyl = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
+  const own = WEAPONS.find(w => w.id === id);
+  if (own && own.model) { own.model(KIT, g); return g; }   // 추가 무기 (arsenal.js)
   if (id === 'sword') {
     part(g, cyl(0.05, 0.05, 0.34), wood);
     part(g, box(0.12, 0.09, 0.46), dark, 0, 0.2, 0);

@@ -19,7 +19,7 @@ class Bot {
     if (w.pref) return w.pref;
     if (w.multi) return w.reach * 0.92;
     if (w.type === 'mid') return w.reach * 0.88;
-    if (w.reach) return w.reach * 0.85;
+    if (w.reach) return (w.id === 'baguette' ? 1.6 : w.reach) * 0.85;
     return { bomb: 6, boomerang: 5, blowgun: 5.5, shotgun: 2.8, mine: 4 }[w.id] || 7.5;
   }
 
@@ -152,15 +152,16 @@ class Bot {
     }
     // 공격이 나갈 때쯤 상대가 있을 거리와 높이를 예상
     const soon = Math.abs(dx + (foe.vx - me.vx * 0.5) * w.windup) - foe.hw + 0.35, rise = foe.grounded ? dy : dy + foe.vy * w.windup;
-    if (w.strike || w.rain) ok = true;
+    if (w.strike || w.rain || w.any) ok = true;
+    else if (w.close) ok = dist < w.pref + 0.7 && Math.abs(dy) < 1.8;
     else if (w.beam) ok = foe.enemy ? dy < 1.4 && me.y < foe.y + foe.ht - 1 : Math.abs(dy) < 1.2;
     else if (w.burst) ok = dist < 11 && Math.abs(dy) < 1.4;
     else if (w.shot && w.shot.turn) ok = dist < 13;
     else if (ranged) ok = dist < want + (w.id === 'boomerang' ? 1.5 : 4) && Math.abs(dy) < (w.shot.homing ? 4.5 : 2.2);
-    else ok = soon < (w.dash ? want + 0.6 : w.reach + 0.2) && Math.abs(rise) < (w.tall || 2);
+    else ok = soon < (w.dash ? want + 0.6 : me.reach + 0.2) && Math.abs(rise) < (w.tall || 2);
     if (ranged) chance = AI.shoot;
     if (!ok || Math.random() > chance) return;
-    if (me.facing !== to && (!w.multi || w.front) && !w.strike) { this.dir = to * (me.confuse > 0 ? -1 : 1); this.t = 0.03; return; }   // 먼저 돌아보기
+    if (me.facing !== to && (!w.multi || w.front) && !w.strike && !w.any) { this.dir = to * (me.confuse > 0 ? -1 : 1); this.t = 0.03; return; }   // 먼저 돌아보기
     me.atkBuf = 0.16;
     if (!ranged && Math.random() < 0.2) this.retreat = rand(0.15, 0.35);
   }

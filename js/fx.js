@@ -200,6 +200,7 @@ class FX {
 
   // 무기별 타격 이펙트
   impact(w, x, y, attacker) {
+    this.spark(w.id, x, y, Math.sign(x - attacker.x) || 1);   // 무기별 고유 모양 (sparks.js)
     if (w.id === 'sword') {
       this.burst(x, y, 26, [0xffd76a, 0xff8a1f, 0xff4a12], 9, { g: -6, size: 0.17 });
       this.ring(x, y, 0xff8a1f, 1.6);
@@ -383,7 +384,8 @@ class FX {
     this.temps = this.temps.filter(e => {
       e.t += dt;
       if (e.t >= e.life) {
-        this.scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose();
+        this.scene.remove(e.mesh);
+        e.mesh.traverse(o => { if (o.isMesh) o.geometry.dispose(); if (o.material) o.material.dispose(); });   // 모양 조각(Sprite)은 geometry를 같이 씀
         return false;
       }
       e.update(e.t / e.life, e.mesh);

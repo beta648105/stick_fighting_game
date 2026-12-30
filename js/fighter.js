@@ -82,7 +82,7 @@ class Fighter {
       h.traverse(o => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
       h.clear();
     }
-    if (BOTH_HANDS.includes(w.id)) this.J.handL.add(buildWeapon(w.id));
+    if (BOTH_HANDS.includes(w.id) || w.both) this.J.handL.add(buildWeapon(w.id));
     this.model = buildWeapon(w.id);
     this.J.hand.add(this.model);
     this.attack = null;
@@ -96,6 +96,7 @@ class Fighter {
       haste: 0, bleed: 0, bleedAcc: 0, vuln: 0, float: 0, bound: 0, boundImmune: 0, mined: 0,
       small: 0, slip: 0, ice: 0, frostN: 0, frostT: 0, power: 0, revive: 0,
       confuse: 0, poison: 0, poisonTick: 0, poisonN: 0, combo: 0, punches: 0, slam: false, buried: 0, buryImmune: 0,
+      tired: 0, asleep: 0, seal: 0, sealImmune: 0, charm: 0, charmImmune: 0, charmBy: null, heavy: 0, marks: {}, bread: 0, flow: 0, flowT: 0, past: [], pole: false,
     });
     this.tilt.rotation.x = 0;
   }
@@ -108,12 +109,20 @@ class Fighter {
   get bubble() { const b = this.weapon.barrier; return b && this.attack && !this.dead && this.attack.t < b.time ? b : null; }
   // 베리어를 쓴 직후의 짧은 순간: 근접 공격도 카운터
   get parry() { const b = this.bubble; return !!b && this.attack.t <= b.perfect; }
-  get canAct() { return !this.dead && this.stun <= 0 && this.shock <= 0 && this.buried <= 0; }
+  get canAct() { return !this.dead && this.stun <= 0 && this.shock <= 0 && this.buried <= 0 && this.asleep <= 0; }
+  // 지금 무기가 닿는 거리 (바게트는 짧아짐)
+  get reach() { const w = this.weapon; return w.reachNow ? w.reachNow(this) : w.reach; }
 
   // hits 배열에 맞은 판정을 쌓아두고 game이 한꺼번에 적용 (동시에 때리면 둘 다 맞게)
   step(dt, game, foe, control, hits) {
-    for (const k of ['coyote', 'jumpBuf', 'atkBuf', 'drop', 'stun', 'flash', 'invuln', 'slow', 'shock', 'shockImmune', 'squash', 'reload', 'confuse', 'haste', 'bleed', 'vuln', 'float', 'bound', 'boundImmune', 'buryImmune', 'mined', 'small', 'slip', 'ice', 'frostT', 'power'])
+    for (const k of ['coyote', 'jumpBuf', 'atkBuf', 'drop', 'stun', 'flash', 'invuln', 'slow', 'shock', 'shockImmune', 'squash', 'reload', 'confuse', 'haste', 'bleed', 'vuln', 'float', 'bound', 'boundImmune', 'buryImmune', 'mined', 'small', 'slip', 'ice', 'frostT', 'power', 'tired', 'asleep', 'seal', 'sealImmune', 'charm', 'charmImmune', 'heavy'])
       this[k] = Math.max(0, this[k] - dt);
+    if (this.weapon.passive && !this.dead) this.weapon.passive(game, this, dt);
+    if (this.asleep > 0 && Math.random() < dt * 3) game.fx.number('Z', this.x, this.y + 2.3, 'block', game.camera);
+    if (this.tired > 0 && Math.random() < 0.2) game.fx.particle({ x: this.x + this.facing * 0.2 + rand(-0.15, 0.15), y: this.y + 1.8, z: 0.4, vx: rand(-1, 1), g: 12, size: 0.08, life: 0.4, color: 0x8fdcff });
+    if (this.seal > 0 && Math.random() < 0.2) { const a = this.seal * 8; game.fx.particle({ x: this.x + Math.cos(a) * 0.7, y: this.y + 1.2, z: Math.sin(a) * 0.7, size: 0.13, life: 0.35, color: Math.random() < 0.5 ? 0xd8261e : 0xffe14a }); }
+    if (this.charm > 0 && Math.random() < 0.2) game.fx.particle({ x: this.x + rand(-0.6, 0.6), y: this.y + rand(1.2, 2.4), z: 0.4, vy: 2, size: 0.12, life: 0.45, color: 0xff8ac0 });
+    if (this.heavy > 0 && Math.random() < 0.15) game.fx.particle({ x: this.x + rand(-0.4, 0.4), y: this.y + 0.5, z: 0.4, vy: -4, size: 0.12, life: 0.3, color: 0xd8463a });
     if (this.buried > 0) {   // 땅에 박힘: 맞거나 시간이 지나면 빠져나옴
       this.vx = 0;
       if (!this.grounded || this.dead) this.buried = 0;
@@ -157,7 +166,8 @@ class Fighter {
 
     // 이동
     const act = control && this.canAct, rate = (this.slow > 0 ? EFFECTS.slow.rate : 1) * (this.haste > 0 ? EFFECTS.haste.rate : 1) * (this.bound > 0 ? 0 : 1);
-    const dir = act ? ((this.input.right ? 1 : 0) - (this.input.left ? 1 : 0)) * (this.confuse > 0 ? -1 : 1) : 0;
+    const lured = this.charm > 0 && this.charmBy && !this.charmBy.dead ? this.charmBy.x - this.x : 0;   // 피리에 홀림: 분 사람에게 걸어감
+    const dir = !act ? 0 : this.charm > 0 ? (Math.abs(lured) > 1 ? Math.sign(lured) : 0) : ((this.input.right ? 1 : 0) - (this.input.left ? 1 : 0)) * (this.confuse > 0 ? -1 : 1);
     this.run = dir;
     if (dir && !this.attack) this.facing = dir;
     if (this.stun <= 0 || this.dead) {
@@ -165,12 +175,12 @@ class Fighter {
       const a = (this.grounded ? PHYS.accel : PHYS.airAccel) * (this.dead ? 0.25 : 1) * (this.grounded ? (this.slip > 0 ? 0.13 : STAGE.ice || 1) : 1) * dt;
       this.vx += Math.max(-a, Math.min(a, target - this.vx));
     }
-    if (act && this.jumpBuf > 0 && this.bound <= 0) {
+    if (act && this.jumpBuf > 0 && this.bound <= 0 && this.charm <= 0) {
       if (this.grounded || this.coyote > 0) {
-        this.vy = PHYS.jump * (this.slow > 0 ? 0.9 : 1);
+        this.vy = PHYS.jump * (this.slow > 0 ? 0.9 : 1) * (this.heavy > 0 ? 0.62 : 1);
         this.jumpBuf = this.coyote = 0; this.grounded = false; this.squash = 0.12;
         game.fx.dust(this.x, this.y); Sfx.jump();
-      } else if (this.airJumps > 0) {
+      } else if (this.airJumps > 0 && this.heavy <= 0) {
         this.vy = PHYS.airJump; this.airJumps--; this.jumpBuf = 0; this.squash = 0.12;
         game.fx.ring(this.x, this.y, 0xffffff, 0.8, 0.25, false); Sfx.jump();
       }
@@ -187,7 +197,7 @@ class Fighter {
     if (this.vy <= 0) for (const p of STAGE.platforms) {
       if (Math.abs(this.x - p.x) > p.w / 2 + 0.3 || prevY < p.y - 0.001 || this.y > p.y || (p.thin && this.drop > 0)) continue;
       if (!wasGrounded && this.vy < -8) { game.fx.dust(this.x, p.y, 8); this.squash = 0.12; }
-      this.y = p.y; this.vy = 0; this.grounded = true; this.on = p; this.thin = p.thin; this.airJumps = 1; this.coyote = 0.08;
+      this.y = p.y; this.vy = 0; this.grounded = true; this.on = p; this.thin = p.thin; this.airJumps = this.weapon.jumps || 1; this.coyote = 0.08;
       if (this.slam) this.plant(game);
       break;
     }
@@ -203,22 +213,23 @@ class Fighter {
     }
 
     // 공격
-    if (act && this.atkBuf > 0 && !this.attack) {
+    if (act && this.atkBuf > 0 && !this.attack && this.seal <= 0 && this.charm <= 0) {
       const st = this.weapon.strike;
       this.attack = { t: 0, done: false, fx: false, slot: -1 };
       if (st) {   // 지금 상대가 있는 자리를 찍어두고, 잠시 뒤 그 자리에 떨어짐
         game.strikes.push({ from: this, to: foe, w: this.weapon, x: foe.x, t: st.delay });
         if (st.delay > 0) game.fx.warn(foe.x, st.width, st.delay);
       }
-      if (this.weapon.pogo) this.attack.air = !this.grounded;
+      if (this.weapon.pogo || this.weapon.dive) this.attack.air = !this.grounded;
       this.atkBuf = 0; this.punches++;
     }
     const at = this.attack, w = this.weapon;
     if (at) {
-      at.t += dt;
+      at.t += dt * (w.speed ? w.speed(this) : 1) * (this.tired > 0 ? 0.65 : 1);
       if (at.t >= w.windup) {
         if (!at.fx) { at.fx = true; this.release(game, w); }
-        if (w.multi) {   // 회전 봉: 앞뒤 모두, 정해진 간격으로 여러 번
+        if (w.tick) w.tick(game, this, foe, at, hits, dt);   // 추가 무기의 자기만의 동작
+        else if (w.multi) {   // 회전 봉: 앞뒤 모두, 정해진 간격으로 여러 번
           const slot = Math.min(w.multi - 1, Math.floor((at.t - w.windup) / (w.active / w.multi)));
           const dx = foe.x - this.x;
           if (slot > at.slot && at.t < w.windup + w.active && game.hittable(foe) && Math.abs(dx) < w.reach + foe.hw && (!w.front || dx * this.facing > -0.25 - foe.hw) && this.levelWith(foe, w.tall || 2.3)) {
@@ -242,7 +253,7 @@ class Fighter {
           }
         } else if (w.reach && !at.done && at.t < w.windup + w.active && game.hittable(foe)) {
           const dx = (foe.x - this.x) * this.facing;
-          if (dx > -0.25 - foe.hw && dx < w.reach + foe.hw && this.levelWith(foe, w.tall)) {
+          if (dx > -0.25 - foe.hw && dx < this.reach + foe.hw && this.levelWith(foe, w.tall)) {
             at.done = true;
             hits.push({ from: this, to: foe, w, dir: this.facing, ...this.contact(foe) });
           }
@@ -298,7 +309,7 @@ class Fighter {
   // 추가 무기들의 공통 공격 모양
   releaseLook(game, w, f, x, y) {
     const c = w.color, fx = game.fx;
-    if (w.look === 'slash') { fx.slash(x, y + 1.1, f, c, w.reach + 0.1, 2.0, -0.7, 0.2); fx.slash(x, y + 1.1, f, 0xffffff, w.reach - 0.3, 1.8, -0.5, 0.15); }
+    if (w.look === 'slash') { fx.slash(x, y + 1.1, f, c, this.reach + 0.1, 2.0, -0.7, 0.2); fx.slash(x, y + 1.1, f, 0xffffff, this.reach - 0.3, 1.8, -0.5, 0.15); }
     else if (w.look === 'thrust') { fx.slash(x, y + 1.15, f, c, w.reach + 0.2, 0.3, -0.3, 0.16); this.vx += f * 3; }
     else if (w.look === 'slam') {
       fx.slash(x, y + 1, f, c, w.reach + 0.2, 2.3, -0.8, 0.22);
@@ -323,8 +334,10 @@ class Fighter {
   release(game, w) {
     const f = this.facing, x = this.x, y = this.y;
     Sfx.swing(w.id);
-    if (w.effect === 'foam') Object.assign(this, { burn: 0, slow: 0, poison: 0, poisonN: 0, bleed: 0, vuln: 0, confuse: 0, small: 0, slip: 0, bound: 0 });
-    if (w.barrier) {
+    if (w.effect === 'foam') Object.assign(this, { burn: 0, slow: 0, poison: 0, poisonN: 0, bleed: 0, vuln: 0, confuse: 0, small: 0, slip: 0, bound: 0, tired: 0, heavy: 0 });
+    game.fx.spark(w.id, x + f * Math.min(1.7, w.reach || 1), y + 1.3, f, 2);
+    if (w.use) w.use(game, this, f, x, y);
+    else if (w.barrier) {
       game.fx.barrier(this); game.fx.ring(x, y + 1.05, 0xffffff, w.barrier.radius * 1.3, 0.3);
       Sfx.tone('sine', 420, 1100, 0.22, 0.4); Sfx.tone('triangle', 840, 1500, 0.3, 0.2, 0.05);
     } else if (w.look) this.releaseLook(game, w, f, x, y);
@@ -466,7 +479,7 @@ class Fighter {
       if (w.id === 'fist') {
         if (this.combo === 2 || this.attack.upper) [wind, strike] = SWINGS.upper;
       }
-      if ((w.id === 'fist' || w.id === 'claw') && this.punches % 2 || w.id === 'dual' && t > w.windup + w.active / 2) { wind = mirror(wind); strike = mirror(strike); }
+      if ((w.id === 'fist' || w.id === 'claw' || w.both) && this.punches % 2 || w.id === 'dual' && t > w.windup + w.active / 2) { wind = mirror(wind); strike = mirror(strike); }
       if (t < w.windup) { Object.assign(p, wind); rate = 1.6 / w.windup + 12; }
       else if (t < w.windup + w.active + 0.12) { Object.assign(p, strike); rate = 42; }
     }
@@ -480,7 +493,7 @@ class Fighter {
     if (this.attack && (this.weapon.id === 'bo' || this.weapon.id === 'moon') && this.attack.t < this.weapon.windup + this.weapon.active) J.hand.rotation.x += this.attack.t * 34;
     // 채찍은 휘두르는 동안 감긴 줄을 숨김
     if (this.weapon && this.weapon.id === 'whip') this.model.children.forEach((c, i) => { if (i > 1) c.visible = !(this.attack && this.attack.fx && this.attack.t < this.weapon.windup + 0.28); });
-    if (this.model) this.model.visible = !((this.weapon.id === 'bomb' || this.weapon.id === 'boomerang' || this.weapon.id === 'mine') && this.reload > 0);
+    if (this.model) this.model.visible = !((this.weapon.id === 'bomb' || this.weapon.id === 'boomerang' || this.weapon.id === 'mine' || this.weapon.hide) && this.reload > 0);
     if (this.model && this.weapon.id === 'drill') this.model.rotation.y = this.attack ? time * 40 : 0;
 
     // 카메라 쪽으로 살짝 튼 옆모습
@@ -494,6 +507,7 @@ class Fighter {
     const lie = this.dead ? -Math.PI / 2 : 0;
     this.tilt.rotation.x += (lie - this.tilt.rotation.x) * (1 - Math.exp(-7 * dt));
     this.tilt.position.y = -this.tilt.rotation.x / (Math.PI / 2) * 0.16;
+    if (this.weapon && this.weapon.pose) this.weapon.pose(this, time);
     this.root.visible = !this.hidden && !(this.invuln > 0 && Math.floor(time * 16) % 2);
 
     const m = this.body;
