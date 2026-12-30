@@ -478,6 +478,7 @@ class Game {
   applyHit(h) {
     const { from, to, w } = h;
     let dmg = h.dmg || w.dmg, kx = w.kx, ky = w.ky, upper = false;
+    const air = !to.grounded;   // 맞기 직전에 공중이었는지
     // 튕김 방패로 막음: 데미지만 조금 받고 효과는 없음
     if (to.guards(h.guardX !== undefined ? h.guardX : from.x)) {
       this.damage(to, Math.max(1, Math.round(dmg * EFFECTS.guard.rate)));
@@ -504,7 +505,6 @@ class Game {
     if (w.effect === 'combo') {
       upper = from.combo === 2;
       from.combo = upper ? 0 : from.combo + 1;
-      from.comboT = EFFECTS.combo.window;
       if (upper) { dmg += EFFECTS.combo.dmg; ky = EFFECTS.combo.ky; if (from.attack) from.attack.upper = true; }
     }
     if (h.soft) { kx = w.carry ? w.carry + 1 : 1; ky = 1; }
@@ -532,6 +532,8 @@ class Game {
     } else { to.vx = h.dir * kx; to.vy = Math.max(ky, to.vy * 0.3); to.grounded = false; }
     if (to.enemy) { /* 경직 없음 */ } else if (!(to.attack && to.weapon.armor && to.attack.t < to.weapon.windup)) { to.stun = w.stun; to.attack = null; }
     to.flash = 0.09;
+    to.slam = false;
+    const smash = w.effect === 'meteor' && (air || !from.grounded);
     const eff = w.effect === 'random' ? EFFECTS.random[Math.floor(Math.random() * EFFECTS.random.length)] : w.effect;
     if (eff === 'burn') { to.burn = EFFECTS.burn.time; to.burnTick = EFFECTS.burn.tick; }
     if (eff === 'slow' || eff === 'foam') to.slow = EFFECTS.slow.time;
@@ -542,6 +544,12 @@ class Game {
     if (eff === 'shrink') to.small = EFFECTS.shrink.time;
     if (eff === 'slip') to.slip = EFFECTS.slip.time;
     if (to.enemy && ['float', 'slip', 'confuse'].includes(eff)) to.slow = Math.max(to.slow, 1);   // 보스에게는 둔화로
+    if (smash) {   // 메테오 스매시: 아래로 내리꽂음 (보스는 느려지기만)
+      if (to.enemy) to.slow = Math.max(to.slow, 1);
+      else { to.slam = true; to.vx = h.dir * 1.5; to.vy = -EFFECTS.meteor.speed; to.stun = 0.8; to.attack = null; }
+      this.fx.ring(h.x, h.y, 0xffffff, 2.8, 0.35); this.fx.slash(h.x - h.dir * 0.8, h.y, h.dir, 0xff5d8f, 2, 1.7, -1.4, 0.25);
+      Sfx.homer();
+    }
     if (eff === 'echo') this.echoes.push({ t: EFFECTS.echo.delay, to, x: h.x - to.x, y: h.y - to.y, dir: h.dir, w });
     if (eff === 'holy' || eff === 'power') {
       for (const f of this.raid ? this.fighters : [from]) {
@@ -576,7 +584,7 @@ class Game {
     this.hitSound = this.time;
     if (upper) this.fx.ring(h.x, h.y, 0xffd76a, 2.4);
     if (this.raid) { this.fx.shake = Math.max(this.fx.shake, 0.08); return; }   // 둘이 계속 때리므로 멈칫 효과는 뺌
-    this.freeze = Math.max(this.freeze, w.id === 'hammer' || upper || homer ? 0.11 : h.soft ? 0.025 : w.type !== 'ranged' ? 0.055 : 0.03);
+    this.freeze = Math.max(this.freeze, w.id === 'hammer' || upper || homer || smash ? 0.11 : h.soft ? 0.025 : w.type !== 'ranged' ? 0.055 : 0.03);
     this.fx.shake = Math.max(this.fx.shake, w.id === 'hammer' || homer ? 0.5 : w.type !== 'ranged' && !h.soft ? 0.22 : 0.12);
   }
 
@@ -699,8 +707,21 @@ class Game {
     });
   }
 
-  // 지뢰: 바닥에 붙어 있다가 상대가 가까이 오면 폭발
+  // 지뢰: 바닥에 붙어 있다가 상대가 밟으면, 같은 층에 깔린 내 지뢰가 차례로 다 터짐. 멀리 있는 것도 맞음
   stepMine(s, c, foe, dt, hits) {
+    if (s.boom !== undefined) {
+      this.placeShot(s);
+      if ((s.boom -= dt) > 0) return true;
+      const to = s.prey;
+      this.fx.explosion(s.x, s.y + 0.3, c.splash);
+      if (Math.abs(to.x - s.x) > c.splash) {   // 멀면 바닥을 타고 불길이 번짐
+        for (let i = 0; i <= 16; i++) this.fx.particle({ x: s.x + (to.x - s.x) * i / 16, y: s.y + 0.2, z: 0.4, vy: rand(2, 6), size: rand(0.14, 0.26), life: 0.4, color: i % 2 ? 0xffd76a : 0xff5a14 });
+        this.fx.explosion(to.x, to.y + 0.6, 1.2);
+      }
+      if (this.hittable(to)) hits.push({ from: s.from, to, w: s.w, dir: Math.sign(to.x - s.x) || 1, x: to.x, y: to.y + 1, guardX: s.x });
+      this.removeShot(s);
+      return false;
+    }
     if (!s.landed) {
       const prev = s.y - 0.1;
       s.vy -= c.gravity * dt;
@@ -711,11 +732,13 @@ class Game {
     this.placeShot(s);
     const dx = foe.x - s.x, d = Math.hypot(Math.max(0, Math.abs(dx) - foe.hw + 0.35), foe.y - s.y);
     if (s.landed && s.t > s.armed && this.hittable(foe) && foe.mined <= 0 && d < 1.3) {
-      foe.mined = 1;   // 여러 개가 한꺼번에 터지지 않게
-      this.fx.explosion(s.x, s.y + 0.3, c.splash);
-      hits.push({ from: s.from, to: foe, w: s.w, dir: Math.sign(dx) || 1, x: foe.x, y: foe.y + 1, guardX: s.x });
-    } else if (s.t < c.life && s.y > -14) return true;
-    else this.fx.burst(s.x, s.y, 8, [0x55606b, 0xffffff], 3, { size: 0.1 });
+      foe.mined = 1;   // 다른 층 지뢰까지 겹쳐 터지지 않게
+      const same = this.shots.filter(o => o.c.mine && o.landed && o.on === s.on && o.from === s.from && o.boom === undefined && o.t < Infinity);
+      same.sort((p, q) => Math.abs(p.x - s.x) - Math.abs(q.x - s.x)).forEach((o, i) => { o.boom = i * 0.12; o.prey = foe; });
+      return true;
+    }
+    if (s.t < c.life && s.y > -14) return true;
+    this.fx.burst(s.x, s.y, 8, [0x55606b, 0xffffff], 3, { size: 0.1 });
     this.removeShot(s);
     return false;
   }

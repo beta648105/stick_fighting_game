@@ -95,7 +95,7 @@ class Fighter {
       burn: 0, burnTick: 0, slow: 0, shock: 0, shockImmune: 0, dead: false, cheer: false, run: 0, squash: 0, reload: 0,
       haste: 0, bleed: 0, bleedAcc: 0, vuln: 0, float: 0, bound: 0, boundImmune: 0, mined: 0,
       small: 0, slip: 0, ice: 0, frostN: 0, frostT: 0, power: 0, revive: 0,
-      confuse: 0, poison: 0, poisonTick: 0, poisonN: 0, combo: 0, comboT: 0, punches: 0,
+      confuse: 0, poison: 0, poisonTick: 0, poisonN: 0, combo: 0, punches: 0, slam: false, buried: 0, buryImmune: 0,
     });
     this.tilt.rotation.x = 0;
   }
@@ -104,12 +104,19 @@ class Fighter {
   guards(fromX) {
     return this.weapon.effect === 'guard' && this.attack && this.attack.t < EFFECTS.guard.time && (Math.sign(fromX - this.x) || this.facing) === this.facing;
   }
-  get canAct() { return !this.dead && this.stun <= 0 && this.shock <= 0; }
+  get canAct() { return !this.dead && this.stun <= 0 && this.shock <= 0 && this.buried <= 0; }
 
   // hits 배열에 맞은 판정을 쌓아두고 game이 한꺼번에 적용 (동시에 때리면 둘 다 맞게)
   step(dt, game, foe, control, hits) {
-    for (const k of ['coyote', 'jumpBuf', 'atkBuf', 'drop', 'stun', 'flash', 'invuln', 'slow', 'shock', 'shockImmune', 'squash', 'reload', 'confuse', 'comboT', 'haste', 'bleed', 'vuln', 'float', 'bound', 'boundImmune', 'mined', 'small', 'slip', 'ice', 'frostT', 'power'])
+    for (const k of ['coyote', 'jumpBuf', 'atkBuf', 'drop', 'stun', 'flash', 'invuln', 'slow', 'shock', 'shockImmune', 'squash', 'reload', 'confuse', 'haste', 'bleed', 'vuln', 'float', 'bound', 'boundImmune', 'buryImmune', 'mined', 'small', 'slip', 'ice', 'frostT', 'power'])
       this[k] = Math.max(0, this[k] - dt);
+    if (this.buried > 0) {   // 땅에 박힘: 맞거나 시간이 지나면 빠져나옴
+      this.vx = 0;
+      if (!this.grounded || this.dead) this.buried = 0;
+      else if ((this.buried -= dt) <= 0) { this.buried = 0; this.vy = 8; this.grounded = false; game.fx.dust(this.x, this.y, 8); Sfx.jump(); }
+    }
+    if (this.combo === 2 && this.weapon.effect === 'combo' && !this.dead && Math.random() < 0.3)   // 어퍼컷 준비됨
+      game.fx.particle({ x: this.x + this.facing * 0.55 + rand(-0.2, 0.2), y: this.y + 1.2 + rand(-0.2, 0.2), z: 0.45, vy: 3, size: rand(0.07, 0.13), life: 0.3, color: Math.random() < 0.5 ? 0xffd76a : 0xff5a36 });
     this.ht = this.small > 0 ? 1.35 : PHYS.height;
     if (this.frostT <= 0) this.frostN = 0;
     if (this.power > 0 && Math.random() < 0.2) game.fx.particle({ x: this.x + rand(-0.5, 0.5), y: this.y + rand(0, 1), z: 0.3, vy: 5, size: 0.08, life: 0.35, color: 0xff5c4a });
@@ -169,6 +176,7 @@ class Fighter {
     const prevY = this.y, wasGrounded = this.grounded;
     const floating = this.float > 0, glide = this.weapon.glide && !this.input.down && !this.dead && this.stun <= 0;
     this.vy = Math.max(this.vy - PHYS.gravity * STAGE.gravity * (floating ? 0.22 : 1) * dt, floating ? -3 : act && this.input.down && !this.grounded ? -PHYS.fastFall : glide ? -this.weapon.glide : -PHYS.maxFall);
+    if (this.slam) this.vy = -EFFECTS.meteor.speed;
     this.x = Math.max(-20, Math.min(20, this.x + this.vx * dt));
     this.y += this.vy * dt;
     this.grounded = false;
@@ -176,6 +184,7 @@ class Fighter {
       if (Math.abs(this.x - p.x) > p.w / 2 + 0.3 || prevY < p.y - 0.001 || this.y > p.y || (p.thin && this.drop > 0)) continue;
       if (!wasGrounded && this.vy < -8) { game.fx.dust(this.x, p.y, 8); this.squash = 0.12; }
       this.y = p.y; this.vy = 0; this.grounded = true; this.on = p; this.thin = p.thin; this.airJumps = 1; this.coyote = 0.08;
+      if (this.slam) this.plant(game);
       break;
     }
     for (const p of STAGE.platforms) if (!p.thin && this.y < p.y - 0.01 && Math.abs(this.x - p.x) < p.w / 2 + 0.3) {   // 바닥 옆면 벽
@@ -185,7 +194,7 @@ class Fighter {
       this.x = STAGE.safeX(this.x);
       this.y = 8;   // 숫자가 화면 안에 보이게
       if (!this.dead) game.damage(this, Math.round(rand(...PHYS.fallDmg)), 'big');
-      this.y = STAGE.respawnY; this.vx = 0; this.vy = -4; this.airJumps = 1; this.invuln = 1; this.attack = null; this.stun = 0;
+      this.y = STAGE.respawnY; this.vx = 0; this.vy = -4; this.airJumps = 1; this.invuln = 1; this.attack = null; this.stun = 0; this.slam = false;
       game.fx.ring(this.x, this.y - 1, this.color, 2, 0.5);
     }
 
@@ -198,7 +207,8 @@ class Fighter {
         if (st.delay > 0) game.fx.warn(foe.x, st.width, st.delay);
       }
       if (this.weapon.pogo) this.attack.air = !this.grounded;
-      this.atkBuf = 0; this.punches++; if (this.comboT <= 0) this.combo = 0; }
+      this.atkBuf = 0; this.punches++;
+    }
     const at = this.attack, w = this.weapon;
     if (at) {
       at.t += dt;
@@ -249,6 +259,16 @@ class Fighter {
       }
       if (at.t >= w.cool) this.attack = null;
     }
+  }
+
+  // 뿅망치 메테오 스매시로 땅에 꽂힘
+  plant(game) {
+    this.slam = false; this.vx = 0; this.stun = Math.min(this.stun, 0.15);
+    game.fx.ring(this.x, this.y + 0.06, 0xffe9a8, 2.6, 0.4, true); game.fx.dust(this.x, this.y, 16);
+    game.fx.burst(this.x, this.y + 0.2, 22, [0xff5d8f, 0xffffff, 0xc98a4b], 11, { size: 0.16, g: 20 });
+    game.fx.shake = Math.max(game.fx.shake, 0.5);
+    Sfx.boom();
+    if (this.buryImmune <= 0 && !this.dead) { this.buried = EFFECTS.meteor.time; this.buryImmune = EFFECTS.meteor.immune; }
   }
 
   // 위아래로 닿는 높이인지 (큰 보스도 계산)
@@ -306,7 +326,7 @@ class Fighter {
       for (let i = 0; i < w.rain; i++) game.shoot({ from: this, w, x: foe.x + (i - (w.rain - 1) / 2) * 0.9 + rand(-0.3, 0.3), y: foe.y + 9 + i * 1.7, vx: 0, vy: s.up });
       game.fx.burst(x + f * 1.1, y + 1.9, 14, [0xffffff, w.color], 6, { size: 0.12, g: -4 });
     } else if (w.swarm) {
-      for (let i = 0; i < w.swarm; i++) game.shoot({ from: this, w, x: x + f * 0.9, y: y + 1.2 + i * 0.4, vx: f * w.shot.speed, vy: (i - 1) * 5 });
+      for (let i = 0; i < w.swarm; i++) game.shoot({ from: this, w, x: x + f * 0.9, y: y + 1.2 + i * 0.4, vx: f * w.shot.speed, vy: (i - (w.swarm - 1) / 2) * 4 });
       Sfx.tone('sawtooth', 210, 260, 0.35, 0.2);
     } else if (w.id === 'sword') {
       game.fx.slash(x, y + 1.1, f, 0xff8a1f, 2.5, 2.0, -0.7);
@@ -449,7 +469,8 @@ class Fighter {
     // 카메라 쪽으로 살짝 튼 옆모습
     const yaw = this.facing * (Math.PI / 2 - 0.45);
     this.root.rotation.y += (yaw - this.root.rotation.y) * (1 - Math.exp(-20 * dt));
-    this.root.position.set(this.x, this.y, 0);
+    this.sink = (this.sink || 0) + ((this.buried > 0 ? 0.95 : 0) - (this.sink || 0)) * (1 - Math.exp(-30 * dt));   // 박히면 허리까지 땅속
+    this.root.position.set(this.x, this.y - this.sink, 0);
     const sq = this.squash / 0.12 * 0.16;
     this.size = (this.size || 1) + ((this.small > 0 ? 0.6 : 1) - (this.size || 1)) * Math.min(1, dt * 12);
     this.root.scale.set(1 + sq * 0.6, 1 - sq, 1 + sq * 0.6).multiplyScalar(this.size);

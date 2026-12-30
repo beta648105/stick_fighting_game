@@ -38,7 +38,7 @@ const WEAPONS = [
   },
   {
     id: 'fist', name: '로켓 주먹', type: 'melee', color: 0xff5a36,
-    desc: '연속 3번째 주먹은 하늘로 날리는 어퍼컷', speedLabel: '아주 빠름',
+    desc: '맞힌 횟수가 쌓여서 3번째는 무조건 어퍼컷. 쉬어도 안 사라짐', speedLabel: '아주 빠름',
     dmg: 6, cool: 0.27, windup: 0.04, active: 0.08, reach: 1.7, kx: 3, ky: 2, stun: 0.13,
     effect: 'combo',
   },
@@ -51,7 +51,7 @@ const WEAPONS = [
   {
     id: 'scythe', name: '그림자 낫', type: 'melee', color: 0x3d4f9f,
     desc: '맞히면 상대 등 뒤로 순간이동', speedLabel: '보통',
-    dmg: 10, cool: 0.58, windup: 0.12, active: 0.1, reach: 2.9, kx: 6, ky: 5, stun: 0.24,
+    dmg: 9, cool: 0.58, windup: 0.12, active: 0.1, reach: 2.9, kx: 6, ky: 5, stun: 0.24,
     effect: 'warp',
   },
   {
@@ -68,8 +68,8 @@ const WEAPONS = [
   },
   {
     id: 'bo', name: '회전 봉', type: 'melee', color: 0xffb43c,
-    desc: '봉을 돌리며 앞뒤로 3번 연속 타격', speedLabel: '보통', dmgLabel: '5 x 3',
-    dmg: 5, cool: 0.7, windup: 0.08, active: 0.42, reach: 1.9, kx: 11, ky: 8, stun: 0.2,
+    desc: '봉을 돌리며 앞뒤로 3번 연속 타격', speedLabel: '느림', dmgLabel: '5 x 3',
+    dmg: 5, cool: 0.95, windup: 0.08, active: 0.42, reach: 1.9, kx: 11, ky: 8, stun: 0.2,
     effect: 'spin', multi: 3,   // multi: 한 번 공격에 때리는 횟수 (마지막 타격만 멀리 날림)
   },
   {
@@ -134,7 +134,7 @@ const WEAPONS = [
   },
   {
     id: 'vine', name: '덩굴 지팡이', type: 'mid', color: 0x3fae3a,
-    desc: '맞으면 덩굴에 묶여 0.8초 동안 이동, 점프 불가', speedLabel: '보통',
+    desc: '맞으면 덩굴에 묶여 1초 동안 이동, 점프 불가', speedLabel: '보통',
     dmg: 11, cool: 0.66, windup: 0.15, active: 0.08, reach: 4.8, tall: 1.5, kx: 0, ky: 2, stun: 0.16,
     effect: 'root',
   },
@@ -182,15 +182,15 @@ const WEAPONS = [
   },
   {
     id: 'mine', name: '지뢰', type: 'ranged', color: 0xe8413c,
-    desc: '바닥에 깔아둠 (3개까지). 다가오면 폭발', speedLabel: '조금 느림',
-    dmg: 14, cool: 0.8, windup: 0.14, active: 0.05, kx: 9, ky: 13, stun: 0.28,
+    desc: '3개까지 설치. 하나만 밟아도 같은 층 지뢰가 다 터짐', speedLabel: '조금 느림', dmgLabel: '개당 12',
+    dmg: 12, cool: 0.8, windup: 0.14, active: 0.05, kx: 9, ky: 13, stun: 0.28,
     effect: 'blast', shot: { speed: 6, up: 4, gravity: 30, life: 14, radius: 0.4, splash: 2.1, mine: 3 },
   },
   {
     id: 'storm', name: '폭풍의 쇄도', type: 'ranged', color: 0x4db4ff,
-    desc: '상대가 있던 자리에 0.25초 뒤 천둥. 위아래 다 뚫음', speedLabel: '느림',
-    dmg: 20, cool: 1.1, windup: 0.25, active: 0.05, kx: 4, ky: 10, stun: 0.25,
-    effect: 'thunder', strike: { delay: 0.25, width: 0.8 },   // delay: 버튼을 누르고 천둥이 떨어지기까지의 시간(초). 0이면 바로
+    desc: '상대가 있던 자리에 0.4초 뒤 천둥. 위아래 다 뚫음', speedLabel: '느림',
+    dmg: 20, cool: 1.1, windup: 0.4, active: 0.05, kx: 4, ky: 10, stun: 0.25,
+    effect: 'thunder', strike: { delay: 0.4, width: 0.8 },   // delay: 버튼을 누르고 천둥이 떨어지기까지의 시간(초). 0이면 바로
   },
   // ── 추가 무기 20개. look: 휘두르는 모양(slash/thrust/line/slam), anim: 동작을 빌려올 무기 ──
   {
@@ -201,9 +201,9 @@ const WEAPONS = [
   },
   {
     id: 'toy', name: '뿅망치', type: 'melee', color: 0xff5d8f, look: 'slam', anim: 'sword',
-    desc: '맞으면 3초 동안 작아지고 공격이 약해짐', speedLabel: '보통',
+    desc: '공중에서 맞히면 메테오 스매시! 땅에 박혀서 못 움직임', speedLabel: '보통',
     dmg: 10, cool: 0.52, windup: 0.1, active: 0.1, reach: 2.2, kx: 6, ky: 5, stun: 0.18,
-    effect: 'shrink',
+    effect: 'meteor',
   },
   {
     id: 'mop', name: '젖은 대걸레', type: 'melee', color: 0x7fc8e8, look: 'slash', anim: 'sword',
@@ -213,7 +213,7 @@ const WEAPONS = [
   },
   {
     id: 'stiletto', name: '암살자 비수', type: 'melee', color: 0x5a5f7a, look: 'thrust', anim: 'dagger',
-    desc: '등 뒤에서 찌르면 데미지 2배', speedLabel: '빠름', dmgLabel: '7 / 뒤 14',
+    desc: '등 뒤에서 찌르면 데미지 3배', speedLabel: '빠름', dmgLabel: '7 / 뒤 21',
     dmg: 7, cool: 0.36, windup: 0.05, active: 0.09, reach: 1.9, kx: 4, ky: 3, stun: 0.14,
     effect: 'backstab',
   },
@@ -261,8 +261,8 @@ const WEAPONS = [
   },
   {
     id: 'vacuum', name: '진공청소기', type: 'mid', color: 0x6fa8ff, look: 'suck', anim: 'flame',
-    desc: '앞에 있는 상대를 쭉쭉 빨아들임', speedLabel: '조금 느림', dmgLabel: '3 x 4',
-    dmg: 3, cool: 0.75, windup: 0.08, active: 0.5, reach: 5, tall: 2, kx: 9, ky: 6, stun: 0.12,
+    desc: '앞에 있는 상대를 쭉쭉 빨아들임', speedLabel: '느림', dmgLabel: '3 x 4',
+    dmg: 3, cool: 0.95, windup: 0.08, active: 0.5, reach: 5, tall: 2, kx: 9, ky: 6, stun: 0.12,
     effect: 'suck', multi: 4, front: true, suck: 7,
   },
   {
@@ -291,14 +291,14 @@ const WEAPONS = [
   },
   {
     id: 'rocket', name: '로켓 발사기', type: 'ranged', color: 0xd9584a, anim: 'blowgun', pref: 8,
-    desc: '상대를 쫓아가서 터지는 로켓', speedLabel: '느림',
-    dmg: 13, cool: 1.1, windup: 0.18, active: 0.05, kx: 10, ky: 10, stun: 0.26,
+    desc: '상대를 쫓아가서 터지는 로켓', speedLabel: '매우 느림',
+    dmg: 13, cool: 1.5, windup: 0.18, active: 0.05, kx: 10, ky: 10, stun: 0.26,
     effect: 'blast', shot: { speed: 11, up: 3, gravity: 0, life: 2, radius: 0.4, splash: 1.9, turn: 2.6, shape: 'missile' },
   },
   {
     id: 'laser', name: '레이저 총', type: 'ranged', color: 0xff3d7f, anim: 'blowgun', pref: 8,
     desc: '잠깐 모았다가 맵 끝까지 닿는 빔', speedLabel: '느림',
-    dmg: 14, cool: 1.05, windup: 0.38, active: 0.05, kx: 7, ky: 4, stun: 0.24,
+    dmg: 20, cool: 1.05, windup: 0.38, active: 0.05, kx: 7, ky: 4, stun: 0.24,
     effect: 'laser', beam: true,
   },
   {
@@ -309,16 +309,17 @@ const WEAPONS = [
   },
   {
     id: 'bees', name: '벌집', type: 'ranged', color: 0xffb700, anim: 'bomb', pref: 7,
-    desc: '벌 3마리가 끝까지 쫓아가서 쏨', speedLabel: '느림', dmgLabel: '4 x 3',
-    dmg: 4, cool: 1.0, windup: 0.14, active: 0.05, kx: 3, ky: 2, stun: 0.1,
-    effect: 'sting', swarm: 3, shot: { speed: 8.5, up: 4, gravity: 0, life: 2.6, radius: 0.3, turn: 6, shape: 'bee' },
+    desc: '벌 4마리가 끝까지 쫓아가서 쏨', speedLabel: '느림', dmgLabel: '1 x 4',
+    dmg: 1, cool: 1.0, windup: 0.14, active: 0.05, kx: 3, ky: 2, stun: 0.1,
+    effect: 'sting', swarm: 4, shot: { speed: 8.5, up: 4, gravity: 0, life: 2.6, radius: 0.3, turn: 6, shape: 'bee' },
   },
 ];
 
 const EFFECTS = {
   shrink: { time: 3, rate: 0.75 },          // 작아진 동안 주는 데미지 비율
   slip:  { time: 2 },
-  backstab: { rate: 2 },
+  backstab: { rate: 3 },
+  meteor: { time: 0.9, speed: 34, immune: 2.6 },   // 땅에 박혀 있는 시간, 내리꽂는 속도, 다시 박히기까지의 시간
   echo:  { delay: 0.7, dmg: 6 },
   holy:  { heal: 2 },
   freeze: { stacks: 3, time: 0.9 },
@@ -328,7 +329,7 @@ const EFFECTS = {
   shock: { time: 0.5, immune: 1.8 },   // immune: 연속 기절 방지 시간
   leech: { heal: 3 },
   slow:  { time: 1.5, rate: 0.5 },
-  combo: { window: 1.1, dmg: 8, ky: 16 },   // 3번째 주먹 추가 데미지와 띄우는 힘
+  combo: { dmg: 8, ky: 16 },   // 3번째 주먹 추가 데미지와 띄우는 힘
   homer: { chance: 0.25, dmg: 11, kx: 27, ky: 13 },
   guard: { time: 0.42, rate: 0.3 },         // 막는 시간, 막았을 때 받는 데미지 비율
   haste: { time: 1.5, rate: 1.4 },
@@ -336,7 +337,7 @@ const EFFECTS = {
   vuln:  { time: 3, rate: 1.3 },
   float: { time: 1 },
   flame: { time: 1 },
-  root:  { time: 0.8, immune: 2.4 },
+  root:  { time: 1, immune: 2.4 },
   rage:  { bonus: 0.6 },
   confuse: { time: 1.2 },
   poison: { time: 3, tick: 1, max: 3 },     // 1초마다 겹친 수만큼 데미지

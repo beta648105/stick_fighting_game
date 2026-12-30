@@ -44,7 +44,16 @@ const Sfx = {
     else if (id === 'bow') { this.tone('triangle', 900, 250, 0.09, 0.4); this.noise(4000, 0.1, 0.2, 'highpass'); }
     else this.noise(id === 'hammer' ? 700 : 2200, 0.14, 0.35, 'bandpass');
   },
+  // 고무 닭: 꼬꼬댁
+  cluck() {
+    const p = rand(0.9, 1.15);
+    this.tone('sawtooth', 620 * p, 760 * p, 0.06, 0.4); this.tone('sawtooth', 640 * p, 780 * p, 0.06, 0.4, 0.09);
+    this.tone('sawtooth', 700 * p, 1500 * p, 0.09, 0.5, 0.18); this.tone('sawtooth', 1500 * p, 620 * p, 0.24, 0.5, 0.27);
+    this.tone('square', 1400 * p, 2900 * p, 0.09, 0.12, 0.18); this.tone('square', 2900 * p, 1200 * p, 0.2, 0.12, 0.27);
+  },
   hit(id) {
+    if (id === 'chicken') { this.cluck(); this.noise(1500, 0.08, 0.35); return; }
+    if (id === 'toy') this.tone('square', 900, 1700, 0.09, 0.3);
     this.tone('square', 190, 55, 0.12, 0.4);
     this.noise(1500, 0.1, 0.6);
     if (id === 'sword') this.noise(900, 0.35, 0.4, 'bandpass');
