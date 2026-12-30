@@ -133,13 +133,16 @@ body[data-state=end] #end { justify-content: flex-end; padding-bottom: 7vh; gap:
 .card .own b { font-size: 14px; padding: 4px 6px 3px; }
 .card .own { top: -9px; left: -7px; right: -7px; }
 
-/* 무기 100개 + 랜덤: 17칸씩 6줄은 위에, 캐릭터와 설명은 아래에 */
+/* 무기 100개 + 랜덤: 18칸씩 6줄은 위에(종류 이름은 왼쪽), 캐릭터와 설명은 아래에 */
+.group { display: flex; gap: 6px; }
+.group h4 { flex: none; width: 30px; display: grid; place-items: center; writing-mode: vertical-rl; text-orientation: upright; font: 800 clamp(13px, 1vw, 18px)/1 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif; border: 3px solid var(--ink); border-radius: 8px; color: #fff; }
+.near h4 { background: #d8402f; } .middle h4 { background: #c47a00; } .far h4 { background: #2470c8; }
 body[data-state=select] #select { justify-content: flex-start; padding-top: 1.6vh; gap: 0.7vh !important; }
 #select h2 { font-size: clamp(24px, 4.4vh, 42px); }
-.row { grid-template-columns: repeat(17, clamp(52px, 5.35vw, 106px)); gap: 5px 4px; }
+.row { grid-template-columns: repeat(18, clamp(48px, 4.95vw, 100px)); gap: 5px 3px; }
 .card { padding: 3px 1px 4px; border-radius: 8px; }
 .card img { height: clamp(28px, 5.4vh, 64px); }
-.card h3 { font-size: clamp(9.5px, 0.8vw, 14px); letter-spacing: -0.07em; }
+.card h3 { font-size: clamp(9.5px, 0.78vw, 14px); letter-spacing: -0.08em; }
 .ready { bottom: 2.5vh; width: 25vw; }
 #ready1 { left: 5vw; } #ready2 { right: 5vw; }
 .back { top: 1.4vh; left: 1.4vw; }

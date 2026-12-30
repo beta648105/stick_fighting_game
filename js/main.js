@@ -12,10 +12,14 @@ const RANDOM_WEAPON = WEAPONS.length;
 const weaponName = i => i === RANDOM_WEAPON ? '랜덤' : WEAPONS[i].name;
 const anyWeapon = () => WEAPONS[Math.floor(Math.random() * WEAPONS.length)];
 
-// 무기 선택 칸: 종류를 안 나누고 17개씩 쭉. 맨 끝은 랜덤
-const COLS = 17;
-const PICK_ROWS = Array.from({ length: Math.ceil((RANDOM_WEAPON + 1) / COLS) }, (_, r) =>
-  Array.from({ length: Math.min(COLS, RANDOM_WEAPON + 1 - r * COLS) }, (_, c) => r * COLS + c));
+// 무기 선택 칸: 종류별로 18개씩 (근거리 3줄, 중거리 1줄, 원거리 2줄)
+const COLS = 18;
+const PICK_ROWS = ['melee', 'mid', 'ranged'].flatMap(type => {
+  const ids = WEAPONS.map((w, i) => i).filter(i => WEAPONS[i].type === type), rows = [];
+  if (type === 'mid') ids.push(RANDOM_WEAPON);   // 중거리 줄 끝의 빈자리
+  while (ids.length) rows.push(ids.splice(0, COLS));
+  return rows;
+});
 
 // 1인용에서는 혼자서 양쪽 키를 다 쓸 수 있음
 const SOLO_KEYS = Object.fromEntries(Object.keys(KEYS[0]).map(k => [k, [...KEYS[0][k], ...KEYS[1][k]]]));
@@ -77,13 +81,13 @@ class Game {
       el.className = 'card ' + w.type;
       el.innerHTML = `<div class="own"><b class="p1">1P</b><b class="p2">2P</b></div><img src="${this.icons[i]}" alt="">
         <h3>${w.name}</h3>`;
-      $('weapons').appendChild(el);
+      $(w.type).appendChild(el);
       return el;
     });
     const el = document.createElement('div');
     el.className = 'card any';
     el.innerHTML = '<div class="own"><b class="p1">1P</b><b class="p2">2P</b></div><i>?</i><h3>랜덤</h3>';
-    $('weapons').appendChild(el); this.cards.push(el);
+    $('mid').appendChild(el); this.cards.push(el);
   }
 
   bind() {

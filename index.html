@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>막대 난투</title>
-<link rel="stylesheet" href="style.css?v=2612310823">
+<link rel="stylesheet" href="style.css?v=2612310832">
 </head>
 <body data-state="title">
 <canvas id="view"></canvas>
@@ -64,7 +64,9 @@
 <section id="select">
   <h2 id="selecttitle">무기를 골라라</h2>
   <div class="back" id="selectback"><kbd>Esc</kbd> 뒤로</div>
-  <div class="row" id="weapons"></div>
+  <div class="group near"><h4>근거리</h4><div class="row" id="melee"></div></div>
+  <div class="group middle"><h4>중거리</h4><div class="row" id="mid"></div></div>
+  <div class="group far"><h4>원거리</h4><div class="row" id="ranged"></div></div>
   <div class="ready" id="ready1"><div class="who"><b class="p1">1P</b><strong></strong></div><h3></h3><p></p><dl><dt>데미지</dt><dd class="dmg"></dd><dt>속도</dt><dd class="spd"></dd></dl><span><kbd>WASD</kbd> 고르기 <kbd>C</kbd> 결정</span></div>
   <div class="ready" id="ready2"><div class="who"><b class="p2 name2">2P</b><strong></strong></div><h3></h3><p></p><dl><dt>데미지</dt><dd class="dmg"></dd><dt>속도</dt><dd class="spd"></dd></dl><span><kbd>방향키</kbd> 고르기 <kbd>Enter</kbd> 결정</span></div>
   <div id="cuplist"></div>
@@ -132,23 +134,23 @@
   </div>
 </section>
 
-<script src="lib/three.min.js?v=2612310823"></script>
-<script src="js/weapons.js?v=2612310823"></script>
-<script src="js/arsenal.js?v=2612310823"></script>
-<script src="js/fx.js?v=2612310823"></script>
-<script src="js/sparks.js?v=2612310823"></script>
-<script src="js/stage.js?v=2612310823"></script>
-<script src="js/maps.js?v=2612310823"></script>
-<script src="js/fighter.js?v=2612310823"></script>
-<script src="js/ai.js?v=2612310823"></script>
-<script src="js/raid.js?v=2612310823"></script>
-<script src="js/bosses.js?v=2612310823"></script>
-<script src="js/rampage.js?v=2612310823"></script>
-<script src="js/brawl.js?v=2612310823"></script>
-<script src="js/cup.js?v=2612310823"></script>
-<script src="js/colors.js?v=2612310823"></script>
-<script src="js/modes.js?v=2612310823"></script>
-<script src="js/main.js?v=2612310823"></script>
+<script src="lib/three.min.js?v=2612310832"></script>
+<script src="js/weapons.js?v=2612310832"></script>
+<script src="js/arsenal.js?v=2612310832"></script>
+<script src="js/fx.js?v=2612310832"></script>
+<script src="js/sparks.js?v=2612310832"></script>
+<script src="js/stage.js?v=2612310832"></script>
+<script src="js/maps.js?v=2612310832"></script>
+<script src="js/fighter.js?v=2612310832"></script>
+<script src="js/ai.js?v=2612310832"></script>
+<script src="js/raid.js?v=2612310832"></script>
+<script src="js/bosses.js?v=2612310832"></script>
+<script src="js/rampage.js?v=2612310832"></script>
+<script src="js/brawl.js?v=2612310832"></script>
+<script src="js/cup.js?v=2612310832"></script>
+<script src="js/colors.js?v=2612310832"></script>
+<script src="js/modes.js?v=2612310832"></script>
+<script src="js/main.js?v=2612310832"></script>
 <script>
 // 새 버전과 예전 버전 파일이 섞여서 게임이 안 켜졌으면 한 번만 새로 받기
 (function () {
