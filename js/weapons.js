@@ -188,9 +188,9 @@ const WEAPONS = [
   },
   {
     id: 'storm', name: '폭풍의 쇄도', type: 'ranged', color: 0x4db4ff,
-    desc: '상대가 있던 자리에 0.4초 뒤 천둥. 위아래 다 뚫음', speedLabel: '느림',
-    dmg: 20, cool: 1.1, windup: 0.4, active: 0.05, kx: 4, ky: 10, stun: 0.25,
-    effect: 'thunder', strike: { delay: 0.4, width: 0.8 },   // delay: 버튼을 누르고 천둥이 떨어지기까지의 시간(초). 0이면 바로
+    desc: '상대가 있던 자리에 0.35초 뒤 천둥. 위아래 다 뚫음', speedLabel: '느림',
+    dmg: 20, cool: 1.1, windup: 0.35, active: 0.05, kx: 4, ky: 10, stun: 0.25,
+    effect: 'thunder', strike: { delay: 0.35, width: 0.8 },   // delay: 버튼을 누르고 천둥이 떨어지기까지의 시간(초). 0이면 바로
   },
   // ── 추가 무기 20개. look: 휘두르는 모양(slash/thrust/line/slam), anim: 동작을 빌려올 무기 ──
   {
