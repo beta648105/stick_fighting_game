@@ -3,8 +3,8 @@ const $ = id => document.getElementById(id);
 const WIN_ROUNDS = 2;
 const KEYS = [
   { left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'], jump: ['Space', 'KeyW'], attack: ['KeyC'], confirm: ['KeyC', 'Space'] },
-  // 숫자판 8 5 4 6 + 숫자판 엔터. 숫자판이 없는 노트북용으로 방향키와 0도 됨
-  { left: ['Numpad4', 'ArrowLeft'], right: ['Numpad6', 'ArrowRight'], up: ['Numpad8', 'ArrowUp'], down: ['Numpad5', 'ArrowDown'], jump: ['Numpad8', 'ArrowUp'], attack: ['NumpadEnter', 'Numpad0', 'Digit0'], confirm: ['NumpadEnter', 'Numpad0', 'Digit0'] },
+  // 방향키 + 엔터. 숫자판 8 5 4 6과 숫자판 엔터, 0도 됨
+  { left: ['Numpad4', 'ArrowLeft'], right: ['Numpad6', 'ArrowRight'], up: ['Numpad8', 'ArrowUp'], down: ['Numpad5', 'ArrowDown'], jump: ['Numpad8', 'ArrowUp'], attack: ['Enter', 'NumpadEnter', 'Numpad0', 'Digit0'], confirm: ['Enter', 'NumpadEnter', 'Numpad0', 'Digit0'] },
 ];
 
 // 무기 선택 칸: 종류별로 13개씩 한 줄
@@ -141,7 +141,7 @@ class Game {
       });
     } else if (this.state === 'end') {
       if (c === 'KeyR') this.startMatch();
-      if (c === 'Enter') this.setState('select');   // 숫자판 엔터는 2P 공격키라서 제외
+      if (c === 'KeyT') this.setState('select');   // 엔터는 2P 공격키라서 제외
     }
   }
 
